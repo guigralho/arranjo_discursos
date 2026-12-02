@@ -1,6 +1,7 @@
 <?php
 
-use Illuminate\Console\Scheduling\Schedule;
+use App\Http\Middleware\BlockSuspiciousRequests;
+use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,13 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
-            \App\Http\Middleware\HandleInertiaRequests::class,
-            \App\Http\Middleware\BlockSuspiciousRequests::class,
+            HandleInertiaRequests::class,
+            BlockSuspiciousRequests::class,
         ]);
-    })
-    ->withSchedule(function (Schedule $schedule): void {
-        $schedule->command('backup:clean')->weeklyOn(1, '00:00');
-        $schedule->command('backup:run')->weeklyOn(1, '01:00');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
