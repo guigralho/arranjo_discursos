@@ -78,7 +78,7 @@ const currentPage = computed(() => meta.value.current_page ?? 1);
                     :aria-label="`Página ${link.label}`"
                     :class="
                         link.active
-                            ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
+                            ? 'bg-pine-700 text-white dark:bg-pine-500 dark:text-pine-950'
                             : 'text-stone-700 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800'
                     "
                     :href="link.url"
