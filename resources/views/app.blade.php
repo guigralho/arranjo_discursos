@@ -7,8 +7,8 @@
     <!-- Safari/iOS Status Bar and Navigation Colors -->
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="theme-color" content="#1c1917" media="(prefers-color-scheme: dark)">
-    <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#151b1e" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#f9fafb" media="(prefers-color-scheme: light)">
 
     <title inertia>{{ config('app.name', 'Laravel') }}</title>
 

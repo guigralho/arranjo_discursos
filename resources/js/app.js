@@ -26,7 +26,7 @@ createInertiaApp({
         return page;
     },
     progress: {
-        color: "#4d957e",
+        color: "#18a7c3",
         delay: 150,
     },
     setup({ el, App, props, plugin }) {
