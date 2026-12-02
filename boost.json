@@ -2,17 +2,24 @@
     "agents": [
         "claude_code"
     ],
-    "cloud": false,
+    "cloud": true,
     "guidelines": true,
     "mcp": true,
     "nightwatch": true,
+    "packages": [
+        "robertboes/inertia-breadcrumbs",
+        "barryvdh/laravel-debugbar"
+    ],
     "sail": true,
     "skills": [
         "infer-conventions",
+        "deploying-to-cloud",
         "laravel-best-practices",
         "testing-best-practices",
         "configure-nightwatch",
         "inertia-vue-development",
-        "tailwindcss-development"
+        "tailwindcss-development",
+        "inertia-breadcrumbs",
+        "debug-using-debugbar"
     ]
 }
