@@ -36,15 +36,19 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
+            set -e
+            trap 'php artisan up' ERR
             cd /var/www/html/arranjo_discursos/
             php composer.phar install --optimize-autoloader --no-dev
             php artisan down
             php artisan migrate --force
+            set +e
             export NVM_DIR="$([ -z "${XDG_CONFIG_HOME-}" ] && printf %s "${HOME}/.nvm" || printf %s "${XDG_CONFIG_HOME}/nvm")"; [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-            nvm use 18
+            nvm use 20
+            set -e
             rm -rf node_modules/
             npm install
             npm run build
-            chmod -R 777 storage/
+            chmod -R 777 storage/ || true
             php artisan optimize
             php artisan up
