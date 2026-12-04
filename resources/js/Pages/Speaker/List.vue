@@ -1,7 +1,8 @@
 <script setup>
 import { computed, ref } from "vue";
 import { Head, Link } from "@inertiajs/vue3";
-import { ArrowDownTrayIcon, PencilSquareIcon, PlusIcon, TrashIcon, UserGroupIcon, XMarkIcon } from "@heroicons/vue/20/solid";
+import { ArrowDownTrayIcon, PencilSquareIcon, PlusIcon, UserGroupIcon, XMarkIcon } from "@heroicons/vue/20/solid";
+import { TrashIcon } from "@heroicons/vue/24/outline";
 import PageHeader from "@/Components/Ui/PageHeader.vue";
 import Button from "@/Components/Ui/Button.vue";
 import IconButton from "@/Components/Ui/IconButton.vue";
@@ -165,7 +166,7 @@ const speakerToDelete = ref(null);
                             >
                         </td>
                         <td class="px-3 py-3 text-stone-600 dark:text-stone-400">{{ speaker.privilege }}</td>
-                        <td class="px-3 py-3"><PhoneLink :phone="speaker.phone" /></td>
+                        <td class="px-3 py-3"><PhoneLink :phone="speaker.phone" whatsapp /></td>
                         <td class="px-3 py-3 tabular-nums text-stone-600 dark:text-stone-400">
                             {{ lastSpeechLabel(speaker) ?? "—" }}
                         </td>

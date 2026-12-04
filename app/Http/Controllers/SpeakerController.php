@@ -124,14 +124,14 @@ class SpeakerController extends Controller
 
     public function getSpeeches(Speaker $speaker)
     {
-        return $speaker->speeches()->orderBy('number')->get();
+        return $speaker->speeches()->usable()->orderBy('number')->get();
     }
 
     public function downloadSpeeches()
     {
         $speakers = Speaker::query()
-            ->with('speeches')
-            ->has('speeches')
+            ->with(['speeches' => fn ($query) => $query->usable()])
+            ->whereHas('speeches', fn ($query) => $query->usable())
             ->whereIn('id', $this->request->get('ids'))
             ->get();
 

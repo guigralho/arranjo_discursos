@@ -1,7 +1,8 @@
 <script setup>
 import { computed, ref } from "vue";
 import { Head, Link } from "@inertiajs/vue3";
-import { PencilSquareIcon, PlusIcon, TrashIcon, UsersIcon, XMarkIcon } from "@heroicons/vue/20/solid";
+import { PencilSquareIcon, PlusIcon, UsersIcon, XMarkIcon } from "@heroicons/vue/20/solid";
+import { TrashIcon } from "@heroicons/vue/24/outline";
 import PageHeader from "@/Components/Ui/PageHeader.vue";
 import Button from "@/Components/Ui/Button.vue";
 import IconButton from "@/Components/Ui/IconButton.vue";
@@ -90,7 +91,7 @@ const passengerToDelete = ref(null);
                             </Link>
                         </td>
                         <td class="px-3 py-3 tabular-nums text-stone-600 dark:text-stone-400">{{ passenger.doc || "—" }}</td>
-                        <td class="px-3 py-3"><PhoneLink :phone="passenger.phone" /></td>
+                        <td class="px-3 py-3"><PhoneLink :phone="passenger.phone" whatsapp /></td>
                         <td class="px-3 py-1.5 text-right">
                             <div class="inline-flex">
                                 <IconButton :href="route('passengers.show', passenger.id)" :icon="PencilSquareIcon" :label="`Editar ${passenger.name}`" />

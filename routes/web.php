@@ -39,6 +39,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/speakers/download-speeches', [SpeakerController::class, 'downloadSpeeches'])->name('speakers.download-speeches');
 
+    Route::put('/speeches/{speech}/do-not-use', [SpeechController::class, 'toggleDoNotUse'])->name('speeches.do-not-use');
     Route::resource('/speeches', SpeechController::class);
     Route::resource('/speakers', SpeakerController::class);
     Route::get('/speakers/get-speeches/{speaker}', [SpeakerController::class, 'getSpeeches'])->name('speakers.get-speeches');

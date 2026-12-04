@@ -58,6 +58,13 @@ const agenda = computed(() => {
     return [...receive, ...send].sort((a, b) => (a.date ?? 0) - (b.date ?? 0));
 });
 
+const columns = computed(() =>
+    ["receive", "send"].map((direction) => ({
+        direction,
+        entries: agenda.value.filter((entry) => entry.direction === direction),
+    }))
+);
+
 const isComplete = (entry) => !!entry.speakerName && !!entry.speech?.number;
 const completeCount = computed(() => agenda.value.filter(isComplete).length);
 const progress = computed(() =>
@@ -123,61 +130,75 @@ const hasOutsideMonth = computed(() => agenda.value.some(isOutsideMonth));
             >
                 Algumas datas não pertencem ao mês deste arranjo. Revise-as no arranjo.
             </p>
-            <ol
-                v-if="agenda.length"
-                class="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900"
-            >
-                <li
-                    v-for="entry in agenda"
-                    :key="entry.key"
-                    :class="[
-                        isPast(entry) && !isOutsideMonth(entry) ? 'opacity-70' : '',
-                        entry.key === nextEntryKey ? 'bg-pine-50/60 dark:bg-pine-950/40' : '',
-                    ]"
-                    class="relative flex gap-4 px-4 py-4 sm:gap-5 sm:px-5"
+            <div v-if="agenda.length" class="grid items-start gap-4 md:grid-cols-2">
+                <section
+                    v-for="column in columns"
+                    :key="column.direction"
+                    :aria-label="column.direction === 'receive' ? 'Recebemos' : 'Enviamos'"
                 >
-                    <span
-                        v-if="entry.key === nextEntryKey"
-                        aria-hidden="true"
-                        class="absolute inset-y-0 left-0 w-0.5 bg-pine-600 dark:bg-pine-400"
-                    />
-                    <div class="w-11 shrink-0 text-center">
-                        <p class="font-display text-[1.75rem] font-medium leading-none tabular-nums text-stone-900 dark:text-stone-50">
-                            {{ entry.date?.getDate() ?? "–" }}
-                        </p>
-                        <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                            {{ weekdayShort(entry.date) }}
-                        </p>
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <div class="mb-1 flex flex-wrap items-center gap-2">
-                            <DirectionTag :direction="entry.direction" />
+                    <DirectionTag :direction="column.direction" class="mb-2" />
+                    <ol
+                        v-if="column.entries.length"
+                        class="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900"
+                    >
+                        <li
+                            v-for="entry in column.entries"
+                            :key="entry.key"
+                            :class="[
+                                isPast(entry) && !isOutsideMonth(entry) ? 'opacity-70' : '',
+                                entry.key === nextEntryKey ? 'bg-pine-50/60 dark:bg-pine-950/40' : '',
+                            ]"
+                            class="relative flex gap-4 px-4 py-4 sm:gap-5 sm:px-5"
+                        >
                             <span
                                 v-if="entry.key === nextEntryKey"
-                                class="text-xs font-semibold text-pine-800 dark:text-pine-300"
-                                >{{ isSameDay(entry.date, today) ? "Hoje" : "Próximo" }}</span
-                            >
-                            <span v-if="entry.isGuest" class="text-xs text-stone-500 dark:text-stone-400">· Convite</span>
-                            <span v-if="isOutsideMonth(entry)" class="text-xs font-medium text-clay-700 dark:text-clay-300">
-                                · {{ formatDate(entry.date) }}, fora do mês
-                            </span>
-                        </div>
-                        <p
-                            :class="entry.speakerName ? 'text-stone-900 dark:text-stone-100' : 'text-clay-700 dark:text-clay-300'"
-                            class="break-words font-medium"
-                        >
-                            {{ entry.speakerName ?? "Orador a definir" }}
-                        </p>
-                        <p class="mt-0.5 break-words text-sm text-stone-600 dark:text-stone-400">
-                            <template v-if="entry.speech?.number">
-                                <span class="font-medium tabular-nums text-stone-800 dark:text-stone-200">Nº {{ entry.speech.number }}</span>
-                                · {{ entry.speech.theme }}
-                            </template>
-                            <span v-else class="text-clay-700 dark:text-clay-300">Tema a definir</span>
-                        </p>
-                    </div>
-                </li>
-            </ol>
+                                aria-hidden="true"
+                                class="absolute inset-y-0 left-0 w-0.5 bg-pine-600 dark:bg-pine-400"
+                            />
+                            <div class="w-11 shrink-0 text-center">
+                                <p class="font-display text-[1.75rem] font-medium leading-none tabular-nums text-stone-900 dark:text-stone-50">
+                                    {{ entry.date?.getDate() ?? "–" }}
+                                </p>
+                                <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                                    {{ weekdayShort(entry.date) }}
+                                </p>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="mb-1 flex flex-wrap items-center gap-2">
+                                    <span
+                                        v-if="entry.key === nextEntryKey"
+                                        class="text-xs font-semibold text-pine-800 dark:text-pine-300"
+                                        >{{ isSameDay(entry.date, today) ? "Hoje" : "Próximo" }}</span
+                                    >
+                                    <span v-if="entry.isGuest" class="text-xs text-stone-500 dark:text-stone-400">· Convite</span>
+                                    <span v-if="isOutsideMonth(entry)" class="text-xs font-medium text-clay-700 dark:text-clay-300">
+                                        · {{ formatDate(entry.date) }}, fora do mês
+                                    </span>
+                                </div>
+                                <p
+                                    :class="entry.speakerName ? 'text-stone-900 dark:text-stone-100' : 'text-clay-700 dark:text-clay-300'"
+                                    class="break-words font-medium"
+                                >
+                                    {{ entry.speakerName ?? "Orador a definir" }}
+                                </p>
+                                <p class="mt-0.5 break-words text-sm text-stone-600 dark:text-stone-400">
+                                    <template v-if="entry.speech?.number">
+                                        <span class="font-medium tabular-nums text-stone-800 dark:text-stone-200">Nº {{ entry.speech.number }}</span>
+                                        · {{ entry.speech.theme }}
+                                    </template>
+                                    <span v-else class="text-clay-700 dark:text-clay-300">Tema a definir</span>
+                                </p>
+                            </div>
+                        </li>
+                    </ol>
+                    <p
+                        v-else
+                        class="rounded-lg border border-dashed border-stone-300 px-4 py-6 text-center text-sm text-stone-500 dark:border-stone-700 dark:text-stone-400"
+                    >
+                        Nenhuma data
+                    </p>
+                </section>
+            </div>
             <div
                 v-else
                 class="rounded-lg border border-dashed border-stone-300 bg-white dark:border-stone-700 dark:bg-stone-900"
@@ -215,7 +236,7 @@ const hasOutsideMonth = computed(() => agenda.value.some(isOutsideMonth));
                         <dt class="text-stone-500 dark:text-stone-400">Contato</dt>
                         <dd class="text-stone-900 dark:text-stone-100">
                             <span v-if="current.contact" class="block">{{ current.contact }}</span>
-                            <PhoneLink v-if="current.phone" :phone="current.phone" />
+                            <PhoneLink v-if="current.phone" :phone="current.phone" whatsapp />
                         </dd>
                     </div>
                 </dl>

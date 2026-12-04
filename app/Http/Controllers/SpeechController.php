@@ -110,6 +110,22 @@ class SpeechController extends Controller
         return Redirect::route('speeches.show', $speech->id);
     }
 
+    public function toggleDoNotUse(Request $request, Speech $speech)
+    {
+        $data = $request->validate([
+            'do_not_use' => ['required', 'boolean'],
+            'do_not_use_until' => ['nullable', 'date'],
+        ]);
+
+        $speech->do_not_use = $data['do_not_use'];
+        $speech->do_not_use_until = $data['do_not_use'] ? $data['do_not_use_until'] ?? null : null;
+        $speech->save();
+
+        Session::flash('message', ['value' => 'Atualizado com sucesso!', 'uuid' => uniqid()]);
+
+        return Redirect::back();
+    }
+
     public function destroy(Speech $speech)
     {
         $this->speechService->delete($speech);

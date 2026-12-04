@@ -82,7 +82,7 @@ class ScheduleController extends Controller
         $schedule = Schedule::whereId($schedule)
             ->with(['userCreated', 'userUpdated', 'toReceive', 'toSend'])
             ->first();
-        $speeches = Speech::orderBy('number')->get();
+        $speeches = Speech::usable()->orderBy('number')->get();
         $speakers = Speaker::orderBy('name')->get();
 
         return Inertia::render('Schedule/Show', compact('name', 'schedule', 'speeches', 'speakers'));
