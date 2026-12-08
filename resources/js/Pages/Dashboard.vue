@@ -148,7 +148,7 @@ const hasOutsideMonth = computed(() => agenda.value.some(isOutsideMonth));
                                 isPast(entry) && !isOutsideMonth(entry) ? 'opacity-70' : '',
                                 entry.key === nextEntryKey ? 'bg-pine-50/60 dark:bg-pine-950/40' : '',
                             ]"
-                            class="relative flex gap-4 px-4 py-4 sm:gap-5 sm:px-5"
+                            class="relative flex gap-4 px-4 py-4 sm:gap-5 sm:px-5 min-h-[120px] items-center"
                         >
                             <span
                                 v-if="entry.key === nextEntryKey"
