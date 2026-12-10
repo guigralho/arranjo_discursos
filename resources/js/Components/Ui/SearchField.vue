@@ -1,5 +1,5 @@
 <script setup>
-import { MagnifyingGlassIcon, XMarkIcon } from "@heroicons/vue/16/solid";
+import { MagnifyingGlassIcon } from "@heroicons/vue/16/solid";
 
 defineProps({
     modelValue: { type: String, default: "" },
@@ -23,18 +23,9 @@ const emit = defineEmits(["update:modelValue"]);
             :placeholder="placeholder"
             :value="modelValue"
             autocomplete="off"
-            class="field h-10 pl-9 pr-9"
+            class="field h-10 pl-9 pr-3 [&::-webkit-search-cancel-button]:appearance-none"
             type="search"
             @input="emit('update:modelValue', $event.target.value)"
         />
-        <button
-            v-if="modelValue"
-            aria-label="Limpar busca"
-            class="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
-            type="button"
-            @click="emit('update:modelValue', '')"
-        >
-            <XMarkIcon aria-hidden="true" class="h-4 w-4" />
-        </button>
     </div>
 </template>
