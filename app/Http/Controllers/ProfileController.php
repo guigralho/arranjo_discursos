@@ -11,19 +11,31 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\URL;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ProfileController extends Controller
 {
     /**
-     * Display the user's profile form.
+     * How long an invitation link to join the user's congregation stays valid.
+     */
+    private const INVITATION_LIFETIME_IN_DAYS = 3;
+
+    /**
+     * Display the user's profile form, with a fresh link to invite people into the user's congregation.
      */
     public function edit(Request $request): Response
     {
+        $invitationExpiresAt = now()->addDays(self::INVITATION_LIFETIME_IN_DAYS);
+
         return Inertia::render('Profile/Edit', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => session('status'),
+            'invitation' => [
+                'url' => URL::temporarySignedRoute('register.invitation', $invitationExpiresAt, ['inviter' => $request->user()]),
+                'expiresAt' => $invitationExpiresAt->format('d/m/Y H:i'),
+            ],
         ]);
     }
 

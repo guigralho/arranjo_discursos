@@ -32,8 +32,12 @@ class SpeechController extends Controller
             $search['moreThan2Years'] = $this->request->get('moreThan2Years');
         }
 
-        $field = $this->request->filled('orderField') ? $this->request->get('orderField') : 'speeches.id';
-        $dir = $this->request->filled('orderDir') ? $this->request->get('orderDir') : 'asc';
+        [$field, $dir] = $this->resolveSorting($this->request, [
+            'speeches.id' => 'speeches.id',
+            'number' => 'speeches.number',
+            'theme' => 'speeches.theme',
+            'max(receive_speakers.date)' => 'max(receive_speakers.date)',
+        ], 'speeches.id');
 
         $query = $this->speechService
             ->list($search)

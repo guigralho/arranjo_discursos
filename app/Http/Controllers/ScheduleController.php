@@ -4,12 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Exports\ReceiveSpeakersExport;
 use App\Exports\ScheduleExport;
+use App\Http\Requests\SaveReceiveWeeksRequest;
+use App\Http\Requests\SaveSendWeeksRequest;
 use App\Http\Requests\ScheduleRequest;
 use App\Models\Schedule;
 use App\Models\Speaker;
 use App\Models\Speech;
 use App\Services\ScheduleService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Session;
@@ -32,8 +35,11 @@ class ScheduleController extends Controller
             $search['searchDate'] = $this->request->get('searchDate');
         }
 
-        $field = $this->request->filled('orderField') ? $this->request->get('orderField') : 'month';
-        $dir = $this->request->filled('orderDir') ? $this->request->get('orderDir') : 'desc';
+        [$field, $dir] = $this->resolveSorting($this->request, [
+            'month' => 'month',
+            'congregation' => 'congregation',
+            'day' => 'day',
+        ], 'month', 'desc');
 
         $list = $this->scheduleService
             ->list($search)
@@ -62,7 +68,9 @@ class ScheduleController extends Controller
 
         $schedule->user_created_id = $scheduleRequest->user()->id;
 
-        $this->scheduleService->create($schedule);
+        if (! $this->scheduleService->create($schedule)['success']) {
+            return $this->failedToSave();
+        }
 
         Session::flash('message', ['value' => 'Criado com sucesso!', 'uuid' => uniqid()]);
 
@@ -100,11 +108,23 @@ class ScheduleController extends Controller
 
         $schedule->user_updated_id = $scheduleRequest->user()->id;
 
-        $this->scheduleService->create($schedule);
+        if (! $this->scheduleService->update($schedule)['success']) {
+            return $this->failedToSave();
+        }
 
         Session::flash('message', ['value' => 'Atualizado com sucesso!', 'uuid' => uniqid()]);
 
         return Redirect::route('schedules.show', $schedule->id);
+    }
+
+    /**
+     * Send the user back to the form with a general error, keeping what was typed.
+     */
+    private function failedToSave(): RedirectResponse
+    {
+        return Redirect::back()
+            ->withInput()
+            ->withErrors(['schedule' => 'Não foi possível salvar o arranjo. Tente novamente.']);
     }
 
     public function destroy(Schedule $schedule)
@@ -116,75 +136,41 @@ class ScheduleController extends Controller
         return Redirect::back();
     }
 
-    public function saveReceive(Schedule $schedule)
+    public function saveReceive(SaveReceiveWeeksRequest $saveReceiveWeeksRequest, Schedule $schedule)
     {
-        $this->request->validate([
-            'weeks.*.date' => ['required', 'date_format:d/m/Y'],
-        ]);
-
-        $schedule->toReceive()->delete();
-
-        foreach ($this->request->get('weeks') as $week) {
-            $schedule->toReceive()->create([
-                'speech_id' => $week['speech'],
-                'date' => dateConverter($week['date']),
-                'speaker' => $week['speaker'],
-                'is_guest' => $week['is_guest'] ?? false,
-                'created_at' => now(),
-            ]);
-        }
+        $this->scheduleService->syncReceiveWeeks($schedule, $saveReceiveWeeksRequest->validated('weeks'));
 
         Session::flash('message', ['value' => 'Atualizado com sucesso!', 'uuid' => uniqid()]);
 
         return Redirect::route('schedules.show', $schedule->id);
     }
 
-    public function saveSend(Schedule $schedule)
+    public function saveSend(SaveSendWeeksRequest $saveSendWeeksRequest, Schedule $schedule)
     {
-        $this->request->validate([
-            'weeks.*.date' => ['required', 'date_format:d/m/Y'],
-        ]);
-
-        $schedule->toSend()->delete();
-
-        foreach ($this->request->get('weeks') as $week) {
-            $schedule->toSend()->create([
-                'speech_id' => $week['speech'],
-                'date' => dateConverter($week['date']),
-                'speaker_id' => $week['speaker'],
-                'created_at' => now(),
-            ]);
-        }
+        $this->scheduleService->syncSendWeeks($schedule, $saveSendWeeksRequest->validated('weeks'));
 
         Session::flash('message', ['value' => 'Atualizado com sucesso!', 'uuid' => uniqid()]);
 
         return Redirect::route('schedules.show', $schedule->id);
     }
 
-    public function downloadPdf($schedule)
+    public function downloadPdf(Schedule $schedule)
     {
-        $schedule = Schedule::whereId($schedule)
-            ->with(['toReceive.speech'])
-            ->first();
+        $schedule->load(['toReceive.speech']);
 
         $pdf = Pdf::loadView('pdfs.quadro', $schedule->toArray());
 
         return $pdf->download('quadro.pdf');
     }
 
-    public function downloadCsv($schedule)
+    public function downloadCsv(Schedule $schedule)
     {
-        $schedule = Schedule::whereId($schedule)
-            ->first();
-
         return Excel::download(new ScheduleExport($schedule), 'schedule.csv', \Maatwebsite\Excel\Excel::CSV);
     }
 
-    public function downloadReceiveSpeakersCsv($schedule)
+    public function downloadReceiveSpeakersCsv(Schedule $schedule)
     {
-        $schedule = Schedule::whereId($schedule)
-            ->with(['toReceive.speech'])
-            ->first();
+        $schedule->load(['toReceive.speech']);
 
         return Excel::download(new ReceiveSpeakersExport($schedule), 'receive_speakers.csv', \Maatwebsite\Excel\Excel::CSV);
     }

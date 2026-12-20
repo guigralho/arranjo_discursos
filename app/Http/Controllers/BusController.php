@@ -40,8 +40,10 @@ class BusController extends Controller
             $search['searchSunday'] = $this->request->get('sunday') == 'true' ? 1 : 0;
         }
 
-        $field = $this->request->filled('orderField') ? $this->request->get('orderField') : 'buses.id';
-        $dir = $this->request->filled('orderDir') ? $this->request->get('orderDir') : 'asc';
+        [$field, $dir] = $this->resolveSorting($this->request, [
+            'buses.id' => 'buses.id',
+            'passengers.name' => 'passengers.name',
+        ], 'buses.id');
 
         $list = $this->busService
             ->list($search)

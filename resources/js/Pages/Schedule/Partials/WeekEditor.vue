@@ -14,7 +14,8 @@ import { vDatepicker } from "@/composables/vDatepicker";
  * Editor for one direction of a monthly arrangement.
  * - receive: visiting speakers (free-text name) coming to our meetings.
  * - send: our speakers (registered) going to the other congregation.
- * The payload posted is unchanged: { weeks: [{ date: 'dd/mm/yyyy', speech, speaker, is_guest }] }.
+ * The payload posted is { weeks: [{ id, date: 'dd/mm/yyyy', speech, speaker, is_guest }] }; the id lets the
+ * server update each row in place instead of recreating the month.
  */
 const props = defineProps({
     variant: {
@@ -37,6 +38,7 @@ const form = useForm({ weeks: [] });
 
 const fillWeeks = () => {
     form.weeks = props.dates.map((item) => ({
+        id: item.id,
         date: item.date,
         speech: item.speech_id ?? "",
         speaker: isSend.value ? item.speaker_id ?? "" : item.speaker ?? "",
@@ -159,6 +161,13 @@ const hasSpeakerWithoutPhone = (week) =>
 
 const idFor = (field, index) => `${props.variant}-${field}-${index}`;
 
+const errorFor = (field, index) => form.errors[`weeks.${index}.${field}`];
+
+const speechDescribedBy = (week, index) =>
+    [preparedHint(week) && idFor("speech-hint", index), errorFor("speech", index) && idFor("speech-error", index)]
+        .filter(Boolean)
+        .join(" ") || undefined;
+
 defineExpose({
     isDirty: computed(() => form.isDirty),
     isSubmitting,
@@ -269,6 +278,8 @@ defineExpose({
                                 v-if="isSend"
                                 :id="idFor('speaker', index)"
                                 v-model="week.speaker"
+                                :described-by="errorFor('speaker', index) ? idFor('speaker-error', index) : undefined"
+                                :invalid="!!errorFor('speaker', index)"
                                 :options="speakers"
                                 empty-value=""
                                 placeholder="Escolher orador"
@@ -277,11 +288,20 @@ defineExpose({
                                 v-else
                                 :id="idFor('speaker', index)"
                                 v-model="week.speaker"
+                                :aria-describedby="errorFor('speaker', index) ? idFor('speaker-error', index) : undefined"
+                                :aria-invalid="errorFor('speaker', index) ? 'true' : undefined"
                                 autocomplete="off"
                                 class="field h-10"
                                 placeholder="Nome do orador"
                                 type="text"
                             />
+                            <p
+                                v-if="errorFor('speaker', index)"
+                                :id="idFor('speaker-error', index)"
+                                class="mt-1 text-xs font-medium text-red-700 dark:text-red-400"
+                            >
+                                {{ errorFor("speaker", index) }}
+                            </p>
                             <div v-if="!isSend" class="mt-2">
                                 <Toggle v-model="week.is_guest" label="É um convite" />
                             </div>
@@ -298,7 +318,8 @@ defineExpose({
                             <Combobox
                                 :id="idFor('speech', index)"
                                 v-model="week.speech"
-                                :described-by="preparedHint(week) ? idFor('speech-hint', index) : undefined"
+                                :described-by="speechDescribedBy(week, index)"
+                                :invalid="!!errorFor('speech', index)"
                                 :options="speechOptionsFor(week)"
                                 display-key="theme"
                                 empty-value=""
@@ -311,6 +332,13 @@ defineExpose({
                                 class="mt-1 text-xs text-stone-500 dark:text-stone-400"
                             >
                                 {{ preparedHint(week) }}
+                            </p>
+                            <p
+                                v-if="errorFor('speech', index)"
+                                :id="idFor('speech-error', index)"
+                                class="mt-1 text-xs font-medium text-red-700 dark:text-red-400"
+                            >
+                                {{ errorFor("speech", index) }}
                             </p>
                         </div>
 

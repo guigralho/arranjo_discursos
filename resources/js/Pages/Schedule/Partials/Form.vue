@@ -65,7 +65,7 @@ const monthPicker = { format: "mm/yyyy", startView: 1, pickLevel: 1 };
                     </span>
                 </div>
                 <div class="grid gap-5 sm:grid-cols-2">
-                    <FormField id="day" v-slot="{ field }" :error="form.errors.day" label="Dia da reunião">
+                    <FormField id="day" v-slot="{ field }" :error="form.errors.day" label="Dia da reunião" required>
                         <select v-model="form.day" class="field h-10" v-bind="field">
                             <option value="">Selecione…</option>
                             <option value="Sábado">Sábado</option>
@@ -108,6 +108,13 @@ const monthPicker = { format: "mm/yyyy", startView: 1, pickLevel: 1 };
             </div>
         </div>
 
+        <p
+            v-if="form.errors.schedule"
+            class="mb-4 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+            role="alert"
+        >
+            {{ form.errors.schedule }}
+        </p>
         <div class="flex flex-col-reverse gap-2 border-t border-stone-200 pt-6 dark:border-stone-800 sm:flex-row sm:justify-end">
             <Button v-if="cancelHref" :href="cancelHref" variant="ghost">Cancelar</Button>
             <Button :loading="form.processing" loading-text="Salvando…" type="submit">{{ submitLabel }}</Button>

@@ -26,8 +26,12 @@ class SpeakerController extends Controller
             $search['searchString'] = $this->request->get('search');
         }
 
-        $field = $this->request->filled('orderField') ? $this->request->get('orderField') : 'speakers.id';
-        $dir = $this->request->filled('orderDir') ? $this->request->get('orderDir') : 'asc';
+        [$field, $dir] = $this->resolveSorting($this->request, [
+            'speakers.id' => 'speakers.id',
+            'name' => 'speakers.name',
+            'privilege' => 'speakers.privilege',
+            'max(send_speakers.date)' => 'max(send_speakers.date)',
+        ], 'speakers.id');
 
         $list = $this->speakerService
             ->list($search)

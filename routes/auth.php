@@ -17,6 +17,13 @@ Route::middleware('guest')->group(function () {
 
     Route::post('register', [RegisteredUserController::class, 'store']);
 
+    Route::middleware('signed')->group(function () {
+        Route::get('register/invite/{inviter}', [RegisteredUserController::class, 'createFromInvitation'])
+            ->name('register.invitation');
+
+        Route::post('register/invite/{inviter}', [RegisteredUserController::class, 'storeFromInvitation']);
+    });
+
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
 

@@ -13,19 +13,22 @@ use Inertia\Inertia;
 
 class PassengerController extends Controller
 {
-    public function __construct(public PassengerService $passengerService, public Request $request)
-    {
-    }
+    public function __construct(public PassengerService $passengerService, public Request $request) {}
 
     public function index()
     {
         $search = [];
 
-        if ($this->request->has('search'))
+        if ($this->request->has('search')) {
             $search['searchString'] = $this->request->get('search');
+        }
 
-        $field = $this->request->filled('orderField') ? $this->request->get('orderField') : 'passengers.name';
-        $dir = $this->request->filled('orderDir') ? $this->request->get('orderDir') : 'asc';
+        [$field, $dir] = $this->resolveSorting($this->request, [
+            'passengers.name' => 'passengers.name',
+            'name' => 'passengers.name',
+            'doc' => 'passengers.doc',
+            'phone' => 'passengers.phone',
+        ], 'passengers.name');
 
         $list = $this->passengerService
             ->list($search)
@@ -37,14 +40,14 @@ class PassengerController extends Controller
         return Inertia::render('Passenger/List', [
             'name' => 'Passageiros',
             'list' => $list,
-            'filters' => $this->request->only(['search', 'orderField', 'orderDir', 'page', 'hasSpeakers'])
+            'filters' => $this->request->only(['search', 'orderField', 'orderDir', 'page', 'hasSpeakers']),
         ]);
     }
 
     public function store(PassengerRequest $passengerRequest)
     {
 
-        $passenger = new Passenger();
+        $passenger = new Passenger;
         $passenger->name = $passengerRequest->name;
         $passenger->doc = $passengerRequest->doc;
         $passenger->phone = $passengerRequest->phone;
@@ -71,7 +74,7 @@ class PassengerController extends Controller
 
         return Inertia::render('Passenger/Show', [
             'name' => 'Alterar passageiro',
-            'passenger' => $passenger
+            'passenger' => $passenger,
         ]);
     }
 

@@ -19,8 +19,8 @@ class Schedule extends Model
 
     protected static function booted()
     {
-        static::creating(function ($speaker) {
-            $speaker->congregation_id = auth()->user()->congregation_id;
+        static::creating(function (Model $model) {
+            $model->congregation_id ??= auth()->user()?->congregation_id;
         });
 
         static::addGlobalScope(new CongregationScope);

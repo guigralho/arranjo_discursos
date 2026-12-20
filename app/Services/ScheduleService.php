@@ -5,23 +5,19 @@ namespace App\Services;
 use App\Models\Schedule;
 use Carbon\Carbon;
 use Exception;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 class ScheduleService
 {
-
-    /**
-     * @param Schedule $schedule
-     */
     public function __construct(
         public Schedule $schedule,
-    )
-    {
-    }
+    ) {}
 
     /**
-     * @param $userId
-     * @return \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Eloquent\Builder[]|\Illuminate\Database\Eloquent\Collection|\Illuminate\Database\Eloquent\Model|null
+     * @return Builder|Builder[]|Collection|Model|null
      */
     public function findScheduleById($userId)
     {
@@ -29,7 +25,7 @@ class ScheduleService
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Builder
+     * @return Builder
      */
     private function query()
     {
@@ -37,8 +33,7 @@ class ScheduleService
     }
 
     /**
-     * @param array $search
-     * @return \Illuminate\Database\Eloquent\Builder
+     * @return Builder
      */
     public function list(array $search = [])
     {
@@ -60,7 +55,6 @@ class ScheduleService
     }
 
     /**
-     * @param Schedule $schedule
      * @return array
      */
     public function update(Schedule $schedule)
@@ -69,7 +63,6 @@ class ScheduleService
     }
 
     /**
-     * @param Schedule $schedule
      * @return array
      */
     public function create(Schedule $schedule)
@@ -77,11 +70,13 @@ class ScheduleService
 
         try {
             DB::transaction(function () use ($schedule) {
-                if (!is_null($schedule->month))
+                if (! is_null($schedule->month)) {
                     $schedule->month = dateConverter($schedule->month);
+                }
 
-                if (!$schedule->save())
+                if (! $schedule->save()) {
                     throw new Exception('Erro ao inserir no banco de dados');
+                }
 
                 $this->saveReceiveDates($schedule);
 
@@ -89,6 +84,8 @@ class ScheduleService
             });
 
         } catch (Exception $exception) {
+            report($exception);
+
             $errors = json_decode($exception->getMessage(), true);
             if (isset($errors['errors'])) {
                 return ['success' => false, 'message' => $errors['errors']];
@@ -105,13 +102,13 @@ class ScheduleService
         $dt = Carbon::parse($schedule->month);
         $dt2 = Carbon::parse($schedule->month)->lastOfMonth();
 
-        if (!$schedule->toSend()->exists()) {
+        if (! $schedule->toSend()->exists()) {
             foreach ($dt->daysUntil($dt2) as $item) {
                 if ($schedule->day == 'Sábado' && $item->dayOfWeek === Carbon::SATURDAY) {
                     $schedule->toSend()->create([
                         'date' => $item->format('Y-m-d'),
                     ]);
-                } else if ($schedule->day == 'Domingo' && $item->dayOfWeek === Carbon::SUNDAY) {
+                } elseif ($schedule->day == 'Domingo' && $item->dayOfWeek === Carbon::SUNDAY) {
                     $schedule->toSend()->create([
                         'date' => $item->format('Y-m-d'),
                     ]);
@@ -119,7 +116,7 @@ class ScheduleService
             }
         }
 
-        if (!$schedule->toReceive()->exists() && request()->user()->meeting_day != '') {
+        if (! $schedule->toReceive()->exists() && request()->user()->meeting_day != '') {
             foreach ($dt->daysUntil($dt2) as $item) {
                 if ($item->dayOfWeek === request()->user()->meeting_day) {
                     $schedule->toReceive()->create([
@@ -132,7 +129,62 @@ class ScheduleService
     }
 
     /**
-     * @param Schedule $schedule
+     * Save the weeks our speakers go to the other congregation.
+     *
+     * @param  array<int, array{id?: int|null, date: string, speech?: int|null, speaker?: int|null}>  $weeks
+     */
+    public function syncSendWeeks(Schedule $schedule, array $weeks): void
+    {
+        $this->syncWeeks($schedule, 'toSend', $weeks, fn (array $week): array => [
+            'date' => dateConverter($week['date']),
+            'speech_id' => $week['speech'] ?? null,
+            'speaker_id' => $week['speaker'] ?? null,
+        ]);
+    }
+
+    /**
+     * Save the weeks visiting speakers come to our congregation.
+     *
+     * @param  array<int, array{id?: int|null, date: string, speech?: int|null, speaker?: string|null, is_guest?: bool}>  $weeks
+     */
+    public function syncReceiveWeeks(Schedule $schedule, array $weeks): void
+    {
+        $this->syncWeeks($schedule, 'toReceive', $weeks, fn (array $week): array => [
+            'date' => dateConverter($week['date']),
+            'speech_id' => $week['speech'] ?? null,
+            'speaker' => $week['speaker'] ?? null,
+            'is_guest' => (bool) ($week['is_guest'] ?? false),
+        ]);
+    }
+
+    /**
+     * Update the rows that kept their id, create the ones without id and delete only the rows left out,
+     * all or nothing, so each row keeps its identity between saves.
+     *
+     * @param  'toSend'|'toReceive'  $relation
+     * @param  array<int, array<string, mixed>>  $weeks
+     * @param  callable(array<string, mixed>): array<string, mixed>  $attributesFor
+     */
+    private function syncWeeks(Schedule $schedule, string $relation, array $weeks, callable $attributesFor): void
+    {
+        DB::transaction(function () use ($schedule, $relation, $weeks, $attributesFor) {
+            $existingRows = $schedule->{$relation}()->get()->keyBy('id');
+            $keptIds = [];
+
+            foreach ($weeks as $week) {
+                $row = isset($week['id']) ? $existingRows->get($week['id']) : null;
+                $row ??= $schedule->{$relation}()->make();
+
+                $row->fill($attributesFor($week))->save();
+
+                $keptIds[] = $row->id;
+            }
+
+            $schedule->{$relation}()->whereKeyNot($keptIds)->delete();
+        });
+    }
+
+    /**
      * @return bool|null
      */
     public function delete(Schedule $schedule)
