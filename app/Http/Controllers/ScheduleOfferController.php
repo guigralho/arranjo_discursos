@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Exports\ScheduleOfferExport;
 use App\Http\Requests\ScheduleOfferRequest;
 use App\Models\Schedule;
 use App\Models\Speaker;
@@ -12,11 +11,9 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
-use Maatwebsite\Excel\Facades\Excel;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * The monthly offer to the partner congregation: which of our speakers to send them and the files that go with it.
+ * The monthly offer to the partner congregation: which of our speakers to send them and the PDF that goes with it.
  */
 class ScheduleOfferController extends Controller
 {
@@ -53,13 +50,6 @@ class ScheduleOfferController extends Controller
             'offered_speaker_ids' => $schedule->offered_speaker_ids,
             'offer_sent_at' => $schedule->offer_sent_at?->toJSON(),
         ]);
-    }
-
-    public function downloadExcel(ScheduleOfferRequest $request, Schedule $schedule): BinaryFileResponse
-    {
-        $offer = $this->offers->offerFor($schedule, $request->speakerIds());
-
-        return Excel::download(new ScheduleOfferExport($offer), $this->fileName($schedule, 'xlsx'));
     }
 
     public function downloadPdf(ScheduleOfferRequest $request, Schedule $schedule): Response

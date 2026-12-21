@@ -2,15 +2,14 @@
 
 namespace Tests\Feature;
 
-use App\Exports\ScheduleOfferExport;
 use App\Models\ReceiveSpeakers;
 use App\Models\Schedule;
 use App\Models\SendSpeakers;
 use App\Models\Speaker;
 use App\Models\Speech;
 use App\Models\User;
+use App\Services\ScheduleOfferService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Maatwebsite\Excel\Facades\Excel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -83,7 +82,6 @@ class ScheduleOfferTest extends TestCase
     {
         return [
             'record' => ['schedules.offer.store'],
-            'spreadsheet' => ['schedules.offer.excel'],
             'pdf' => ['schedules.offer.pdf'],
         ];
     }
@@ -109,7 +107,6 @@ class ScheduleOfferTest extends TestCase
         return [
             'candidates' => ['schedules.offer.show', 'getJson'],
             'record' => ['schedules.offer.store', 'postJson'],
-            'spreadsheet' => ['schedules.offer.excel', 'getJson'],
             'pdf' => ['schedules.offer.pdf', 'getJson'],
         ];
     }
@@ -125,42 +122,28 @@ class ScheduleOfferTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_offer_spreadsheet_has_our_speakers_our_dates_and_recent_themes(): void
+    public function test_offer_pdf_lists_our_speakers_and_only_the_dates_without_an_invitation(): void
     {
-        Excel::fake();
         $this->actingAs($this->user);
         $withThemes = $this->speaker('Com temas');
         $withThemes->speeches()->attach([
-            Speech::factory()->create(['number' => 12, 'theme' => 'Doze'])->id,
-            Speech::factory()->create(['number' => 7, 'theme' => 'Sete'])->id,
-            Speech::factory()->create(['number' => 9, 'theme' => 'Não usar', 'do_not_use' => true])->id,
+            Speech::factory()->create(['number' => 12, 'theme' => 'Tema doze'])->id,
+            Speech::factory()->create(['number' => 9, 'theme' => 'Tema marcado para não usar', 'do_not_use' => true])->id,
         ]);
         $withoutThemes = $this->speaker('Sem temas');
         ReceiveSpeakers::factory()->for($this->schedule)->create(['date' => '2027-02-06']);
-        $this->givenHere(Speech::factory()->create(['number' => 30, 'theme' => 'Exatos dois anos']), '2025-01-10');
-        $this->givenHere(Speech::factory()->create(['number' => 31, 'theme' => 'Mais antigo']), '2025-01-09');
-        $this->givenHere(Speech::factory()->create(['number' => 32, 'theme' => 'Já arranjado']), '2027-02-13');
-        $deletedSchedule = Schedule::factory()->forCongregation(self::CONGREGATION)->create();
-        $this->givenHere(Speech::factory()->create(['number' => 33, 'theme' => 'Arranjo excluído']), '2026-06-06', $deletedSchedule);
-        $deletedSchedule->delete();
+        ReceiveSpeakers::factory()->for($this->schedule)->create(['date' => '2027-02-13', 'is_guest' => true]);
+        ReceiveSpeakers::factory()->for(Schedule::factory()->forCongregation(self::CONGREGATION))->create(['date' => '2027-02-20']);
 
-        $this->get(route('schedules.offer.excel', ['schedule' => $this->schedule, 'ids' => [$withoutThemes->id, $withThemes->id]]))
-            ->assertOk();
+        $offer = app(ScheduleOfferService::class)->offerFor($this->schedule, [$withoutThemes->id, $withThemes->id]);
+        $html = view('pdfs.pedido', $offer)->render();
 
-        Excel::assertDownloaded('pedido-vila-esperanca-02-2027.xlsx', function (ScheduleOfferExport $export): bool {
-            [$speakers, $ourDates, $recentThemes] = $export->sheets();
-
-            return $speakers->array() === [
-                ['Sem temas', null, 'Nenhum tema cadastrado'],
-                ['Com temas', 7, 'Sete'],
-                [null, 12, 'Doze'],
-            ]
-                && $ourDates->array() === [['06/02/2027', 'sábado', null, null]]
-                && $recentThemes->array() === [
-                    [30, 'Exatos dois anos', '10/01/2025'],
-                    [32, 'Já arranjado', '13/02/2027'],
-                ];
-        });
+        $this->assertSame([['date' => '06/02/2027', 'weekday' => 'sábado']], $offer['ourDates']);
+        $this->assertStringNotContainsString('13/02/2027', $html);
+        $this->assertStringNotContainsString('20/02/2027', $html);
+        $this->assertStringNotContainsString('Tema marcado para não usar', $html);
+        $this->assertStringNotContainsString('últimos 2 anos', $html);
+        $this->assertMatchesRegularExpression('/1\) Sem temas.*Nenhum tema cadastrado.*2\) Com temas.*Tema doze/s', $html);
     }
 
     public function test_offer_pdf_is_downloaded(): void
@@ -170,12 +153,5 @@ class ScheduleOfferTest extends TestCase
         $this->actingAs($this->user)
             ->get(route('schedules.offer.pdf', ['schedule' => $this->schedule, 'ids' => [$speaker->id]]))
             ->assertDownload('pedido-vila-esperanca-02-2027.pdf');
-    }
-
-    private function givenHere(Speech $speech, string $date, ?Schedule $schedule = null): void
-    {
-        ReceiveSpeakers::factory()
-            ->for($schedule ?? Schedule::factory()->forCongregation(self::CONGREGATION))
-            ->create(['date' => $date, 'speech_id' => $speech->id, 'speaker' => 'Visitante']);
     }
 }

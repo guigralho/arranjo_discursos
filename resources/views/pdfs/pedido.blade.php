@@ -69,8 +69,9 @@
                 font-style: italic;
             }
 
-            .blank {
-                color: #a3acb3;
+            .note {
+                margin: 8px 0 0;
+                color: #5b6670;
             }
         </style>
     </head>
@@ -104,8 +105,6 @@
                     <tr>
                         <th>Data</th>
                         <th>Dia</th>
-                        <th>Seu orador</th>
-                        <th>Nº do tema</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -113,34 +112,11 @@
                         <tr>
                             <td>{{ $day['date'] }}</td>
                             <td>{{ $day['weekday'] }}</td>
-                            <td class="blank">______________________</td>
-                            <td class="blank">______</td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
-        @endif
-
-        @if($recentSpeeches->isNotEmpty())
-            <h2>Temas já feitos aqui nos últimos 2 anos (evitar)</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th class="number">Nº</th>
-                        <th>Tema</th>
-                        <th>Última vez</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($recentSpeeches as $speech)
-                        <tr>
-                            <td class="number">{{ $speech['number'] }}</td>
-                            <td>{{ $speech['theme'] }}</td>
-                            <td>{{ $speech['last_date'] }}</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
+            <p class="note">Envie o nome de cada orador e a lista de temas que ele faz; nós escolhemos o tema.</p>
         @endif
     </body>
 </html>

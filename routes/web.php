@@ -50,7 +50,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/schedules/save-send/{schedule}', [ScheduleController::class, 'saveSend'])->name('schedules.save-send');
     Route::get('/schedules/{schedule}/offer', [ScheduleOfferController::class, 'show'])->name('schedules.offer.show');
     Route::post('/schedules/{schedule}/offer', [ScheduleOfferController::class, 'store'])->name('schedules.offer.store');
-    Route::get('/schedules/{schedule}/offer/excel', [ScheduleOfferController::class, 'downloadExcel'])->name('schedules.offer.excel');
     Route::get('/schedules/{schedule}/offer/pdf', [ScheduleOfferController::class, 'downloadPdf'])->name('schedules.offer.pdf');
     Route::get('/download-pdf/{schedule}', [ScheduleController::class, 'downloadPdf'])->name('download-pdf');
     Route::get('/download-csv/{schedule}', [ScheduleController::class, 'downloadCsv'])->name('download-csv');

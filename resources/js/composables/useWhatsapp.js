@@ -60,7 +60,8 @@ export const designationMessage = ({ speakerName, date, schedule, speech }) => {
 };
 
 /**
- * The offer to the partner congregation, with a reply template they can fill in and send back.
+ * The offer to the partner congregation: our speakers with a reply template, and the dates on which we
+ * need one of theirs. For those dates we pick the theme ourselves, so we only ask for names and theme lists.
  *
  * @param {{ contactName: ?string, monthText: string, speakerNames: string[], ourDates: string[] }} details
  */
@@ -71,20 +72,20 @@ export const offerMessage = ({ contactName, monthText, speakerNames, ourDates })
         `Segue nossa proposta de oradores para ${monthText}:`,
         "",
         ...speakerNames.map((name, index) => `${index + 1}) ${name} – tema nº ___ – data sugerida ___`),
+        "",
+        "Pode responder copiando este modelo e preenchendo os espaços. Os temas que cada orador nosso preparou estão no arquivo que vou enviar.",
     ];
 
     const days = ourDates.map(parseDate).filter(Boolean);
     if (days.length) {
         lines.push(
             "",
-            "Nossas datas para os seus oradores:",
-            ...days.map((day) => `${capitalize(weekdayShort(day))} ${shortDate(day)} – seu orador ___ – tema nº ___`)
+            days.length === 1 ? "Precisamos de 1 orador para esta data:" : `Precisamos de ${days.length} oradores para estas datas:`,
+            ...days.map((day) => `${capitalize(weekdayShort(day))} ${shortDate(day)}`),
+            "",
+            "Pode mandar o nome de cada um com a lista de temas que ele faz? Nós escolhemos o tema."
         );
     }
 
-    lines.push(
-        "",
-        "Pode responder copiando este modelo e preenchendo os espaços. Os temas que cada orador preparou estão no arquivo que vou enviar."
-    );
     return lines.join("\n");
 };

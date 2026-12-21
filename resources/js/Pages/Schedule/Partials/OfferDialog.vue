@@ -16,12 +16,14 @@ import { offerMessage, whatsappUrl } from "@/composables/useWhatsapp";
 /**
  * Builds the monthly offer to the partner congregation: the N speakers longest without a talk
  * (N = our send dates), swappable one by one, sent as a spreadsheet, a PDF and a WhatsApp text
- * with a reply template.
+ * with a reply template. Receive dates marked as an invitation need no speaker from the partner and are left out.
  */
 const props = defineProps({
     show: { type: Boolean, default: false },
     schedule: { type: Object, required: true },
     offeredSpeakerIds: { type: Array, default: () => [] },
+    /** The receive tab has unsaved changes, so invitations marked there are not in the offer yet. */
+    receiveIsDirty: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(["close", "recorded", "fill"]);
@@ -102,7 +104,8 @@ const speechesLabel = (candidate) =>
 
 /* ---------- Outputs ---------- */
 const query = computed(() => ({ schedule: props.schedule.id, ids: selectedIds.value }));
-const excelUrl = computed(() => route("schedules.offer.excel", query.value));
+/** Same spreadsheet as "Baixar temas" on the speakers list, in the order of the offer. */
+const excelUrl = computed(() => route("speakers.download-speeches", { ids: selectedIds.value }));
 const pdfUrl = computed(() => route("schedules.offer.pdf", query.value));
 const fileName = computed(() => `pedido-${String(props.schedule.month_year ?? "").replace("/", "-")}.pdf`);
 
@@ -113,7 +116,7 @@ const whatsappHref = computed(() =>
             contactName: props.schedule.contact,
             monthText: monthLabel(props.schedule.month_year),
             speakerNames: selected.value.map((candidate) => candidate.name),
-            ourDates: (props.schedule.to_receive ?? []).map((row) => row.date),
+            ourDates: (props.schedule.to_receive ?? []).filter((row) => !row.is_guest).map((row) => row.date),
         })
     )
 );
@@ -218,6 +221,9 @@ const title = computed(() => `Pedido a ${props.schedule.contact || props.schedul
             <p v-if="selected.length < slots" class="mt-2 text-xs font-medium text-clay-700 dark:text-clay-300">
                 Só {{ selected.length }} {{ selected.length === 1 ? "orador está disponível" : "oradores estão disponíveis" }} para
                 {{ slots }} datas.
+            </p>
+            <p v-if="receiveIsDirty" class="mt-3 text-xs font-medium text-clay-700 dark:text-clay-300">
+                A aba Receber tem alterações não salvas. Salve-a para o pedido considerar as datas de convite.
             </p>
             <p v-if="shareError" class="mt-3 text-sm font-medium text-red-700 dark:text-red-400" role="alert">{{ shareError }}</p>
         </template>

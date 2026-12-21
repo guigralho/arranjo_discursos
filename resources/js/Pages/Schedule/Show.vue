@@ -225,6 +225,7 @@ const meetingLabel = computed(() => [props.schedule.day, props.schedule.hour].fi
                 />
                 <OfferDialog
                     :offered-speaker-ids="offer.speakerIds"
+                    :receive-is-dirty="tabIsDirty(0)"
                     :schedule="schedule"
                     :show="showOffer"
                     @close="showOffer = false"
