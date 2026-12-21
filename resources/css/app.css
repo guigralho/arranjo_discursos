@@ -69,6 +69,10 @@
 }
 
 /* flowbite-datepicker: align with the product palette */
+.datepicker-dropdown {
+    z-index: 80;
+}
+
 .datepicker-picker {
     @apply rounded-lg border border-stone-200 font-sans shadow-float dark:border-stone-700 dark:bg-stone-900;
 }

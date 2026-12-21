@@ -8,9 +8,9 @@ import {
     PencilSquareIcon,
     PlusIcon,
     TicketIcon,
-    TrashIcon,
     XMarkIcon,
 } from "@heroicons/vue/20/solid";
+import { TrashIcon } from "@heroicons/vue/24/outline";
 import PageHeader from "@/Components/Ui/PageHeader.vue";
 import Button from "@/Components/Ui/Button.vue";
 import IconButton from "@/Components/Ui/IconButton.vue";
