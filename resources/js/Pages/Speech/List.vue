@@ -1,7 +1,8 @@
 <script setup>
 import { computed, ref } from "vue";
-import { Head, Link } from "@inertiajs/vue3";
-import { BookOpenIcon, ChevronRightIcon, PencilSquareIcon, PlusIcon, TrashIcon, XMarkIcon } from "@heroicons/vue/20/solid";
+import { Head, Link, router } from "@inertiajs/vue3";
+import { BookOpenIcon, ChevronRightIcon, PencilSquareIcon, NoSymbolIcon, PlusIcon, XMarkIcon } from "@heroicons/vue/20/solid";
+import { CheckCircleIcon, TrashIcon } from "@heroicons/vue/24/outline";
 import PageHeader from "@/Components/Ui/PageHeader.vue";
 import Button from "@/Components/Ui/Button.vue";
 import IconButton from "@/Components/Ui/IconButton.vue";
@@ -10,9 +11,13 @@ import FilterChip from "@/Components/Ui/FilterChip.vue";
 import SortHeader from "@/Components/Ui/SortHeader.vue";
 import SortMenu from "@/Components/Ui/SortMenu.vue";
 import EmptyState from "@/Components/Ui/EmptyState.vue";
+import Dialog from "@/Components/Ui/Dialog.vue";
 import ConfirmDelete from "@/Components/Ui/ConfirmDelete.vue";
 import TablePaginator from "@/Components/TablePaginator.vue";
+import FormField from "@/Components/Ui/FormField.vue";
 import { useDebounceSearch } from "@/composables/useDebounceSearch";
+import { vDatepicker } from "@/composables/vDatepicker";
+import { formatDate, toIsoDate } from "@/composables/useDates";
 import { useAccess } from "@/composables/useAccess";
 
 const props = defineProps({
@@ -51,6 +56,41 @@ const preparedLabel = (speech) => {
 };
 
 const speechToDelete = ref(null);
+
+const speechToBlock = ref(null);
+const blockUntil = ref("");
+const isSaving = ref(false);
+
+const isBlocked = (speech) => speech.do_not_use && (!speech.do_not_use_until || speech.do_not_use_until >= new Date().toISOString().slice(0, 10));
+
+const blockedLabel = (speech) => {
+    if (!speech.do_not_use_until) {
+        return "Não usar";
+    }
+    return `Não usar até ${formatDate(speech.do_not_use_until)}`;
+};
+
+const openBlockDialog = (speech) => {
+    speechToBlock.value = speech;
+    blockUntil.value = formatDate(speech.do_not_use_until);
+};
+
+const updateBlock = (speech, doNotUse, until, options = {}) =>
+    router.put(
+        route("speeches.do-not-use", speech.id),
+        { do_not_use: doNotUse, do_not_use_until: until },
+        { preserveScroll: true, ...options }
+    );
+
+const release = (speech) => updateBlock(speech, false, null);
+
+const saveBlock = () => {
+    isSaving.value = true;
+    updateBlock(speechToBlock.value, true, toIsoDate(blockUntil.value) || null, {
+        onSuccess: () => (speechToBlock.value = null),
+        onFinish: () => (isSaving.value = false),
+    });
+};
 </script>
 
 <template>
@@ -126,7 +166,7 @@ const speechToDelete = ref(null);
                             @sort="toggleOrder"
                         />
                         <th class="w-36 px-3 py-2.5 text-left" scope="col">Preparado por</th>
-                        <th v-if="isAdmin" class="w-24 px-3 py-2.5" scope="col"><span class="sr-only">Ações</span></th>
+                        <th v-if="isAdmin" class="w-32 px-3 py-2.5" scope="col"><span class="sr-only">Ações</span></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-stone-100 dark:divide-stone-800/70">
@@ -142,6 +182,7 @@ const speechToDelete = ref(null);
                                 >{{ speech.theme }}</Link
                             >
                             <span v-else class="text-stone-900 dark:text-stone-100">{{ speech.theme }}</span>
+                            <span v-if="isBlocked(speech)" class="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">{{ blockedLabel(speech) }}</span>
                         </td>
                         <td class="px-3 py-3.5 align-top leading-6 tabular-nums text-stone-600 dark:text-stone-400">
                             {{ speech.last_made?.date ?? "Nunca" }}
@@ -159,6 +200,18 @@ const speechToDelete = ref(null);
                                     :href="route('speeches.show', speech.id)"
                                     :icon="PencilSquareIcon"
                                     :label="`Editar discurso ${speech.number}`"
+                                />
+                                <IconButton
+                                    v-if="isBlocked(speech)"
+                                    :icon="CheckCircleIcon"
+                                    :label="`Liberar discurso ${speech.number}`"
+                                    @click="release(speech)"
+                                />
+                                <IconButton
+                                    v-else
+                                    :icon="NoSymbolIcon"
+                                    :label="`Marcar discurso ${speech.number} como não usar`"
+                                    @click="openBlockDialog(speech)"
                                 />
                                 <IconButton
                                     :icon="TrashIcon"
@@ -184,6 +237,7 @@ const speechToDelete = ref(null);
                         </span>
                         <span class="min-w-0 flex-1">
                             <span class="block leading-6 text-stone-900 dark:text-stone-100">{{ speech.theme }}</span>
+                            <span v-if="isBlocked(speech)" class="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">{{ blockedLabel(speech) }}</span>
                             <span class="mt-1 flex flex-wrap gap-x-3 text-xs text-stone-500 dark:text-stone-400">
                                 <span>Última vez: <span class="tabular-nums">{{ speech.last_made?.date ?? "nunca" }}</span></span>
                                 <span v-if="preparedLabel(speech)" class="inline-flex items-center gap-1">
@@ -194,6 +248,20 @@ const speechToDelete = ref(null);
                         </span>
                         <ChevronRightIcon v-if="isAdmin" aria-hidden="true" class="mt-0.5 h-5 w-5 shrink-0 text-stone-400" />
                     </component>
+                    <IconButton
+                        v-if="isAdmin && isBlocked(speech)"
+                        :icon="CheckCircleIcon"
+                        :label="`Liberar discurso ${speech.number}`"
+                        class="mt-2"
+                        @click="release(speech)"
+                    />
+                    <IconButton
+                        v-else-if="isAdmin"
+                        :icon="NoSymbolIcon"
+                        :label="`Marcar discurso ${speech.number} como não usar`"
+                        class="mt-2"
+                        @click="openBlockDialog(speech)"
+                    />
                     <IconButton
                         v-if="isAdmin"
                         :icon="TrashIcon"
@@ -218,6 +286,29 @@ const speechToDelete = ref(null);
         </EmptyState>
         <EmptyState v-else :icon="BookOpenIcon" title="Nenhum discurso cadastrado" />
     </section>
+
+    <Dialog :show="!!speechToBlock" title="Não usar discurso" @close="!isSaving && (speechToBlock = null)">
+        <p v-if="speechToBlock" class="rounded-md bg-stone-100 px-3 py-2 font-medium text-stone-900 dark:bg-stone-800 dark:text-stone-100">
+            {{ speechToBlock.number }} · {{ speechToBlock.theme }}
+        </p>
+        <p class="mt-3">Não aparecerá nas listas do arranjo nem no Excel dos oradores.</p>
+        <FormField id="do-not-use-until" v-slot="{ field }" class="mt-4" hint="Em branco, fica bloqueado até você desmarcar." label="Data limite (opcional)">
+            <input
+                v-model="blockUntil"
+                v-bind="field"
+                v-datepicker="{ format: 'dd/mm/yyyy', language: 'pt' }"
+                autocomplete="off"
+                class="field h-10 tabular-nums"
+                inputmode="numeric"
+                placeholder="dd/mm/aaaa"
+                type="text"
+            />
+        </FormField>
+        <template #actions>
+            <Button :disabled="isSaving" variant="secondary" @click="speechToBlock = null">Cancelar</Button>
+            <Button :loading="isSaving" loading-text="Salvando…" @click="saveBlock">Salvar</Button>
+        </template>
+    </Dialog>
 
     <ConfirmDelete
         :delete-url="speechToDelete ? route('speeches.destroy', speechToDelete.id) : null"

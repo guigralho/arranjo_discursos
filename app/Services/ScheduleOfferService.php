@@ -65,7 +65,7 @@ class ScheduleOfferService
     private function speakersInOrder(array $speakerIds): \Illuminate\Support\Collection
     {
         return Speaker::query()
-            ->with('speeches:id,number,theme')
+            ->with(['speeches' => fn ($query) => $query->usable()->select('speeches.id', 'number', 'theme')])
             ->whereKey($speakerIds)
             ->get()
             ->sortBy(fn (Speaker $speaker) => array_search($speaker->id, $speakerIds))

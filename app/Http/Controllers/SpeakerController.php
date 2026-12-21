@@ -138,7 +138,7 @@ class SpeakerController extends Controller
 
     public function getSpeeches(Speaker $speaker)
     {
-        return $speaker->speeches()->orderBy('number')->get();
+        return $speaker->speeches()->usable()->orderBy('number')->get();
     }
 
     /**
@@ -153,7 +153,7 @@ class SpeakerController extends Controller
         ])['ids'];
 
         $speakers = Speaker::query()
-            ->with('speeches')
+            ->with(['speeches' => fn ($query) => $query->usable()])
             ->whereIn('id', $ids)
             ->get()
             ->sortBy(fn (Speaker $speaker) => array_search($speaker->id, $ids))

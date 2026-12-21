@@ -33,7 +33,7 @@ const submit = () => {
 
     <PageHeader :back-href="route('speakers.index')" :eyebrow="speaker.privilege" :title="speaker.name" back-label="Oradores">
         <template v-if="speaker.phone" #meta>
-            <PhoneLink :phone="speaker.phone" />
+            <PhoneLink :phone="speaker.phone" whatsapp />
         </template>
     </PageHeader>
 

@@ -7,7 +7,7 @@ import {
     ComboboxOption,
     ComboboxOptions,
 } from "@headlessui/vue";
-import { CheckIcon, ChevronUpDownIcon } from "@heroicons/vue/20/solid";
+import { CheckIcon, ChevronUpDownIcon, XMarkIcon } from "@heroicons/vue/20/solid";
 
 const props = defineProps({
     modelValue: { type: [String, Number], default: null },
@@ -94,10 +94,20 @@ const showGroupHeader = (index) => {
                 :display-value="displayValue"
                 :placeholder="placeholder"
                 autocomplete="off"
-                class="field h-10 truncate pr-9"
+                :class="selectedOption && !disabled ? 'pr-16' : 'pr-9'"
+                class="field h-10 truncate"
                 @change="query = $event.target.value"
                 @click="!open && toggleButton?.$el?.click()"
             />
+            <button
+                v-if="selectedOption && !disabled"
+                aria-label="Limpar seleção"
+                class="absolute inset-y-0 right-7 flex items-center px-1 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+                type="button"
+                @click="selection = null"
+            >
+                <XMarkIcon aria-hidden="true" class="h-4 w-4" />
+            </button>
             <ComboboxButton
                 ref="toggleButton"
                 aria-label="Mostrar opções"

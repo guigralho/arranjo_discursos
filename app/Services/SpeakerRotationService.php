@@ -29,7 +29,7 @@ class SpeakerRotationService
 
         return Speaker::query()
             ->withSpeechHistory($today)
-            ->withCount('speeches')
+            ->withCount(['speeches' => fn ($query) => $query->usable()])
             ->where(fn (Builder $speakers) => $speakers
                 ->whereNull('speakers.paused_until')
                 ->orWhere('speakers.paused_until', '<', $today->toDateString()))

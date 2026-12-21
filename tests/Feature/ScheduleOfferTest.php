@@ -133,6 +133,7 @@ class ScheduleOfferTest extends TestCase
         $withThemes->speeches()->attach([
             Speech::factory()->create(['number' => 12, 'theme' => 'Doze'])->id,
             Speech::factory()->create(['number' => 7, 'theme' => 'Sete'])->id,
+            Speech::factory()->create(['number' => 9, 'theme' => 'Não usar', 'do_not_use' => true])->id,
         ]);
         $withoutThemes = $this->speaker('Sem temas');
         ReceiveSpeakers::factory()->for($this->schedule)->create(['date' => '2027-02-06']);
