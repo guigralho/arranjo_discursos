@@ -30,15 +30,14 @@ class SpeakerController extends Controller
             'speakers.id' => 'speakers.id',
             'name' => 'speakers.name',
             'privilege' => 'speakers.privilege',
-            'max(send_speakers.date)' => 'max(send_speakers.date)',
+            'last_speech_at' => 'last_speech_at',
+            'max(send_speakers.date)' => 'last_speech_at',
         ], 'speakers.id');
 
         $list = $this->speakerService
             ->list($search)
-            ->select('speakers.id', 'speakers.name', 'speakers.privilege', 'speakers.phone')
-            ->with(['lastSpeechMade:speaker_id,date,speech_id'])
-            ->join('send_speakers', 'send_speakers.speaker_id', '=', 'speakers.id', 'left')
-            ->groupBy('speakers.id')
+            ->select('speakers.id', 'speakers.name', 'speakers.privilege', 'speakers.phone', 'speakers.paused_until')
+            ->withSpeechHistory()
             ->orderBy(DB::raw($field), $dir)
             ->paginate($this->request->get('perPage', 10))
             ->withQueryString()
@@ -58,6 +57,7 @@ class SpeakerController extends Controller
         $speaker->privilege = $speakerRequest->privilege;
         $speaker->name = $speakerRequest->name;
         $speaker->phone = $speakerRequest->phone;
+        $this->fillPause($speaker, $speakerRequest);
 
         $speaker->user_created_id = $speakerRequest->user()->id;
 
@@ -80,7 +80,7 @@ class SpeakerController extends Controller
         $name = 'Alterar orador';
         $speaker = Speaker::whereId($speaker)
             ->with(['userCreated:id,name', 'userUpdated:id,name'])
-            ->select(['id', 'name', 'privilege', 'phone', 'user_created_id', 'user_updated_id', 'created_at', 'updated_at'])
+            ->select(['id', 'name', 'privilege', 'phone', 'paused_until', 'pause_reason', 'user_created_id', 'user_updated_id', 'created_at', 'updated_at'])
             ->first();
 
         $speeches = Speech::query()
@@ -107,6 +107,7 @@ class SpeakerController extends Controller
         $speaker->privilege = $speakerRequest->privilege;
         $speaker->name = $speakerRequest->name;
         $speaker->phone = $speakerRequest->phone;
+        $this->fillPause($speaker, $speakerRequest);
 
         $speaker->user_updated_id = $speakerRequest->user()->id;
 
@@ -115,6 +116,15 @@ class SpeakerController extends Controller
         Session::flash('message', ['value' => 'Atualizado com sucesso!', 'uuid' => uniqid()]);
 
         return Redirect::route('speakers.show', $speaker->id);
+    }
+
+    /**
+     * Take the speaker out of the rotation until the given day (inclusive); the reason only matters while paused.
+     */
+    private function fillPause(Speaker $speaker, SpeakerRequest $speakerRequest): void
+    {
+        $speaker->paused_until = $speakerRequest->filled('paused_until') ? dateConverter($speakerRequest->paused_until) : null;
+        $speaker->pause_reason = $speaker->paused_until ? $speakerRequest->pause_reason : null;
     }
 
     public function destroy(Speaker $speaker)
@@ -131,13 +141,23 @@ class SpeakerController extends Controller
         return $speaker->speeches()->orderBy('number')->get();
     }
 
+    /**
+     * Export the themes prepared by the selected speakers, in the order they were selected.
+     * Speakers without themes stay in the file so the partner sees the full list.
+     */
     public function downloadSpeeches()
     {
+        $ids = $this->request->validate([
+            'ids' => ['required', 'array'],
+            'ids.*' => ['integer'],
+        ])['ids'];
+
         $speakers = Speaker::query()
             ->with('speeches')
-            ->has('speeches')
-            ->whereIn('id', $this->request->get('ids'))
-            ->get();
+            ->whereIn('id', $ids)
+            ->get()
+            ->sortBy(fn (Speaker $speaker) => array_search($speaker->id, $ids))
+            ->values();
 
         $export = new SpeakerSpeechesExport($speakers);
 

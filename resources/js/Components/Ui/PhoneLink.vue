@@ -1,16 +1,14 @@
 <script setup>
 import { computed } from "vue";
+import { normalizePhone } from "@/composables/useWhatsapp";
 
 const props = defineProps({
     phone: { type: String, default: null },
 });
 
 const href = computed(() => {
-    const digits = String(props.phone ?? "").replace(/\D/g, "");
-    if (!digits) {
-        return null;
-    }
-    return `tel:${digits.length <= 11 ? `+55${digits}` : `+${digits}`}`;
+    const international = normalizePhone(props.phone);
+    return international ? `tel:+${international}` : null;
 });
 </script>
 

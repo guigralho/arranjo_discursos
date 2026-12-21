@@ -47,4 +47,14 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    /**
+     * The congregation name shown on exports; the first congregation was registered without one.
+     */
+    public function congregationName(): string
+    {
+        $congregationId = (string) $this->congregation_id;
+
+        return $congregationId === '' ? 'Vila Medeiros' : $congregationId;
+    }
 }

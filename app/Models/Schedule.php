@@ -17,6 +17,19 @@ class Schedule extends Model
 
     protected $appends = ['translated_month', 'formatted_month', 'month_year'];
 
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'offer_sent_at' => 'datetime',
+            'offered_speaker_ids' => 'array',
+        ];
+    }
+
     protected static function booted()
     {
         static::creating(function (Model $model) {

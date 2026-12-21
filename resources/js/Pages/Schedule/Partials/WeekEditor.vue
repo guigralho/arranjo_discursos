@@ -9,12 +9,14 @@ import EmptyState from "@/Components/Ui/EmptyState.vue";
 import Toggle from "@/Components/Ui/Toggle.vue";
 import { parseDate, weekdayName } from "@/composables/useDates";
 import { vDatepicker } from "@/composables/vDatepicker";
+import { designationMessage, firstName, normalizePhone, whatsappUrl } from "@/composables/useWhatsapp";
 
 /**
  * Editor for one direction of a monthly arrangement.
- * - receive: visiting speakers (free-text name) coming to our meetings.
+ * - receive: visiting speakers (free-text name) coming to our meetings, or one of our own speakers
+ *   (speaker_id), so the talk counts in the rotation.
  * - send: our speakers (registered) going to the other congregation.
- * The payload posted is { weeks: [{ id, date: 'dd/mm/yyyy', speech, speaker, is_guest }] }; the id lets the
+ * The payload posted is { weeks: [{ id, date: 'dd/mm/yyyy', speech, speaker, speaker_id, is_guest }] }; the id lets the
  * server update each row in place instead of recreating the month.
  */
 const props = defineProps({
@@ -42,6 +44,7 @@ const fillWeeks = () => {
         date: item.date,
         speech: item.speech_id ?? "",
         speaker: isSend.value ? item.speaker_id ?? "" : item.speaker ?? "",
+        ...(isSend.value ? {} : { speaker_id: item.speaker_id ?? "", is_ours: !!item.speaker_id }),
         is_guest: !!item.is_guest,
     }));
     form.defaults();
@@ -95,8 +98,6 @@ watch(
 const speakerById = computed(() => Object.fromEntries(props.speakers.map((speaker) => [speaker.id, speaker])));
 const speechById = computed(() => Object.fromEntries(props.speeches.map((speech) => [speech.id, speech])));
 
-const firstName = (name) => String(name ?? "").split(" ")[0];
-
 const speechOptionsFor = (week) => {
     if (!isSend.value || !week.speaker || !preparedBySpeaker[week.speaker]) {
         return props.speeches;
@@ -138,39 +139,61 @@ const weekdayFor = (week) => weekdayName(parseDate(week.date));
 const whatsappLink = (week) => {
     const speaker = speakerById.value[week.speaker];
     const speech = speechById.value[week.speech];
-    const phone = String(speaker?.phone ?? "").replace(/\D/g, "");
-    if (!speaker || !speech || !phone) {
+    if (!speaker || !speech || !normalizePhone(speaker.phone)) {
         return null;
     }
-    const schedule = props.schedule;
-    const message = [
-        `*Arranjo de discurso - ${week.date}*`,
-        `*Congregação:* ${schedule.congregation}`,
-        `*Endereço:* ${schedule.address}`,
-        `*Horário:* ${schedule.hour}`,
-        `*Contato:* ${schedule.contact} - ${schedule.phone}`,
-        `*Tema:* ${speech.number} - ${speech.theme}`,
-        "",
-        "Por favor, me confirme se poderá fazer o discurso nesse dia.",
-    ].join("\n");
-    return `https://api.whatsapp.com/send?phone=55${phone}&text=${encodeURIComponent(message)}`;
+    const message = designationMessage({ speakerName: speaker.name, date: week.date, schedule: props.schedule, speech });
+    return whatsappUrl(speaker.phone, message);
 };
 
 const hasSpeakerWithoutPhone = (week) =>
-    isSend.value && week.speaker && week.speech && !String(speakerById.value[week.speaker]?.phone ?? "").replace(/\D/g, "");
+    isSend.value && week.speaker && week.speech && !normalizePhone(speakerById.value[week.speaker]?.phone);
 
 const idFor = (field, index) => `${props.variant}-${field}-${index}`;
 
 const errorFor = (field, index) => form.errors[`weeks.${index}.${field}`];
+
+/** Receive only: switching between a visiting speaker (typed) and one of ours (picked). */
+const setOurs = (week, isOurs) => {
+    week.is_ours = isOurs;
+    if (!isOurs) {
+        week.speaker_id = "";
+    }
+};
+
+const pickOurSpeaker = (week, speakerId) => {
+    week.speaker_id = speakerId;
+    week.speaker = speakerById.value[speakerId]?.name ?? "";
+};
+
+const speakerErrorFor = (index) => errorFor("speaker", index) ?? errorFor("speaker_id", index);
 
 const speechDescribedBy = (week, index) =>
     [preparedHint(week) && idFor("speech-hint", index), errorFor("speech", index) && idFor("speech-error", index)]
         .filter(Boolean)
         .join(" ") || undefined;
 
+/**
+ * Send only: place the offered speakers, in order, in the rows that still have no speaker.
+ * Rows already filled are kept; nothing is saved until the user saves. Returns how many rows changed.
+ */
+const fillEmptySpeakers = (speakerIds) => {
+    const alreadyPlaced = new Set(form.weeks.map((week) => Number(week.speaker)).filter(Boolean));
+    const pending = speakerIds.filter((id) => !alreadyPlaced.has(Number(id)));
+    let filled = 0;
+    form.weeks.forEach((week) => {
+        if (!week.speaker && pending.length) {
+            week.speaker = pending.shift();
+            filled++;
+        }
+    });
+    return filled;
+};
+
 defineExpose({
     isDirty: computed(() => form.isDirty),
     isSubmitting,
+    fillEmptySpeakers,
 });
 </script>
 
@@ -272,37 +295,49 @@ defineExpose({
                                 :for="idFor('speaker', index)"
                                 class="mb-1.5 block text-sm font-medium text-stone-800 dark:text-stone-200 lg:sr-only"
                             >
-                                {{ isSend ? "Nosso orador" : "Orador visitante" }}
+                                {{ isSend || week.is_ours ? "Nosso orador" : "Orador visitante" }}
                             </label>
                             <Combobox
                                 v-if="isSend"
                                 :id="idFor('speaker', index)"
                                 v-model="week.speaker"
-                                :described-by="errorFor('speaker', index) ? idFor('speaker-error', index) : undefined"
-                                :invalid="!!errorFor('speaker', index)"
+                                :described-by="speakerErrorFor(index) ? idFor('speaker-error', index) : undefined"
+                                :invalid="!!speakerErrorFor(index)"
                                 :options="speakers"
                                 empty-value=""
                                 placeholder="Escolher orador"
+                            />
+                            <Combobox
+                                v-else-if="week.is_ours"
+                                :id="idFor('speaker', index)"
+                                :described-by="speakerErrorFor(index) ? idFor('speaker-error', index) : undefined"
+                                :invalid="!!speakerErrorFor(index)"
+                                :model-value="week.speaker_id"
+                                :options="speakers"
+                                empty-value=""
+                                placeholder="Escolher nosso orador"
+                                @update:model-value="pickOurSpeaker(week, $event)"
                             />
                             <input
                                 v-else
                                 :id="idFor('speaker', index)"
                                 v-model="week.speaker"
-                                :aria-describedby="errorFor('speaker', index) ? idFor('speaker-error', index) : undefined"
-                                :aria-invalid="errorFor('speaker', index) ? 'true' : undefined"
+                                :aria-describedby="speakerErrorFor(index) ? idFor('speaker-error', index) : undefined"
+                                :aria-invalid="speakerErrorFor(index) ? 'true' : undefined"
                                 autocomplete="off"
                                 class="field h-10"
                                 placeholder="Nome do orador"
                                 type="text"
                             />
                             <p
-                                v-if="errorFor('speaker', index)"
+                                v-if="speakerErrorFor(index)"
                                 :id="idFor('speaker-error', index)"
                                 class="mt-1 text-xs font-medium text-red-700 dark:text-red-400"
                             >
-                                {{ errorFor("speaker", index) }}
+                                {{ speakerErrorFor(index) }}
                             </p>
-                            <div v-if="!isSend" class="mt-2">
+                            <div v-if="!isSend" class="mt-2 flex flex-col gap-2">
+                                <Toggle :model-value="week.is_ours" label="Orador da nossa congregação" @update:model-value="setOurs(week, $event)" />
                                 <Toggle v-model="week.is_guest" label="É um convite" />
                             </div>
                         </div>

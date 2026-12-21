@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\ReceiveSpeakers;
+use App\Models\Speaker;
 use App\Models\Speech;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -21,7 +22,9 @@ class SaveReceiveWeeksRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * Visiting speakers are typed as free text because they belong to another congregation.
+     * Visiting speakers are typed as free text because they belong to another congregation;
+     * when one of our own speakers gives the talk, speaker_id points to that speaker (tenant filtered here,
+     * since validation skips the global scope).
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -38,6 +41,11 @@ class SaveReceiveWeeksRequest extends FormRequest
             'weeks.*.date' => ['required', 'date_format:d/m/Y'],
             'weeks.*.speech' => ['nullable', 'integer', Rule::exists(Speech::class, 'id')],
             'weeks.*.speaker' => ['nullable', 'string', 'max:255'],
+            'weeks.*.speaker_id' => [
+                'nullable',
+                'integer',
+                Rule::exists(Speaker::class, 'id')->where('congregation_id', $this->user()->congregation_id),
+            ],
             'weeks.*.is_guest' => ['boolean'],
         ];
     }
@@ -54,6 +62,7 @@ class SaveReceiveWeeksRequest extends FormRequest
             'weeks.*.date' => 'data',
             'weeks.*.speech' => 'tema',
             'weeks.*.speaker' => 'orador',
+            'weeks.*.speaker_id' => 'orador',
             'weeks.*.is_guest' => 'convite',
         ];
     }

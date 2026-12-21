@@ -2,14 +2,15 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { Head, router, useForm } from "@inertiajs/vue3";
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/vue";
-import { DocumentArrowDownIcon, TableCellsIcon } from "@heroicons/vue/20/solid";
+import { DocumentArrowDownIcon, PaperAirplaneIcon, TableCellsIcon } from "@heroicons/vue/20/solid";
 import PageHeader from "@/Components/Ui/PageHeader.vue";
 import Button from "@/Components/Ui/Button.vue";
 import ActionMenu from "@/Components/Ui/ActionMenu.vue";
 import ActionMenuItem from "@/Components/Ui/ActionMenuItem.vue";
 import Form from "./Partials/Form.vue";
 import WeekEditor from "./Partials/WeekEditor.vue";
-import { capitalize, monthLabel } from "@/composables/useDates";
+import OfferDialog from "./Partials/OfferDialog.vue";
+import { capitalize, formatDate, monthLabel } from "@/composables/useDates";
 
 const props = defineProps({
     name: String,
@@ -102,6 +103,28 @@ onUnmounted(() => {
     removeBeforeListener?.();
 });
 
+/* ---------- Offer to the partner congregation ---------- */
+const showOffer = ref(false);
+const offer = ref({
+    sentAt: props.schedule.offer_sent_at,
+    speakerIds: props.schedule.offered_speaker_ids ?? [],
+});
+
+const onOfferRecorded = (data) => {
+    offer.value = { sentAt: data.offer_sent_at, speakerIds: data.offered_speaker_ids ?? [] };
+};
+
+const offerSentLabel = computed(() => {
+    if (!offer.value.sentAt) {
+        return "Pedido ainda não enviado";
+    }
+    const sentAt = new Date(offer.value.sentAt);
+    const time = sentAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    return `Pedido enviado em ${formatDate(sentAt)} às ${time}`;
+});
+
+const fillSendTab = (speakerIds) => sendEditor.value?.fillEmptySpeakers(speakerIds);
+
 const monthTitle = computed(() => capitalize(monthLabel(props.schedule.month_year)));
 const meetingLabel = computed(() => [props.schedule.day, props.schedule.hour].filter(Boolean).join(" · "));
 </script>
@@ -172,14 +195,24 @@ const meetingLabel = computed(() => [props.schedule.day, props.schedule.hour].fi
                     :dates="schedule.to_receive"
                     :save-route="route('schedules.save-receive', schedule.id)"
                     :schedule="schedule"
+                    :speakers="speakers"
                     :speeches="speeches"
                     variant="receive"
                 />
             </TabPanel>
             <TabPanel :unmount="false" class="focus:outline-none">
-                <p class="mb-4 text-sm text-stone-600 dark:text-stone-400">
-                    Nossos oradores que vão à reunião de {{ schedule.congregation }}. Ao escolher o orador, os temas que ele preparou aparecem primeiro.
-                </p>
+                <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                    <p class="text-sm text-stone-600 dark:text-stone-400">
+                        Nossos oradores que vão à reunião de {{ schedule.congregation }}. Ao escolher o orador, os temas que ele preparou aparecem primeiro.
+                    </p>
+                    <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+                        <Button size="sm" variant="secondary" @click="showOffer = true">
+                            <template #icon><PaperAirplaneIcon aria-hidden="true" class="h-4 w-4 text-clay-600 dark:text-clay-400" /></template>
+                            Montar pedido
+                        </Button>
+                        <span class="text-xs text-stone-500 dark:text-stone-400">{{ offerSentLabel }}</span>
+                    </div>
+                </div>
                 <WeekEditor
                     ref="sendEditor"
                     :dates="schedule.to_send"
@@ -189,6 +222,14 @@ const meetingLabel = computed(() => [props.schedule.day, props.schedule.hour].fi
                     :speeches="speeches"
                     variant="send"
                     @edit-details="changeTab(2)"
+                />
+                <OfferDialog
+                    :offered-speaker-ids="offer.speakerIds"
+                    :schedule="schedule"
+                    :show="showOffer"
+                    @close="showOffer = false"
+                    @fill="fillSendTab"
+                    @recorded="onOfferRecorded"
                 />
             </TabPanel>
             <TabPanel :unmount="false" class="focus:outline-none">

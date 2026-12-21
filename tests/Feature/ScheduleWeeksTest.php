@@ -168,4 +168,32 @@ class ScheduleWeeksTest extends TestCase
 
         $this->assertDatabaseHas('receive_speakers', ['id' => $row->id, 'speaker' => 'Carlos Souza', 'is_guest' => true]);
     }
+
+    public function test_receive_weeks_link_our_own_speaker_with_the_registered_name(): void
+    {
+        $row = ReceiveSpeakers::factory()->for($this->schedule)->create(['date' => '2027-01-05']);
+        $ourSpeaker = Speaker::factory()->forCongregation(self::CONGREGATION)->create(['name' => 'Davi Moreira']);
+
+        $this->actingAs($this->user)
+            ->post(route('schedules.save-receive', $this->schedule), [
+                'weeks' => [['id' => $row->id, 'date' => '05/01/2027', 'speaker_id' => $ourSpeaker->id, 'speaker' => 'Davi']],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('receive_speakers', ['id' => $row->id, 'speaker_id' => $ourSpeaker->id, 'speaker' => 'Davi Moreira']);
+    }
+
+    public function test_receive_weeks_reject_a_speaker_from_another_congregation(): void
+    {
+        $row = ReceiveSpeakers::factory()->for($this->schedule)->create();
+        $foreignSpeaker = Speaker::factory()->forCongregation('Congregação Sul')->create();
+
+        $this->actingAs($this->user)
+            ->post(route('schedules.save-receive', $this->schedule), [
+                'weeks' => [['id' => $row->id, 'date' => '03/01/2027', 'speaker_id' => $foreignSpeaker->id]],
+            ])
+            ->assertSessionHasErrors('weeks.0.speaker_id');
+
+        $this->assertDatabaseHas('receive_speakers', ['id' => $row->id, 'speaker_id' => null]);
+    }
 }

@@ -16,6 +16,8 @@ const form = useForm({
     privilege: props.speaker.privilege,
     name: props.speaker.name,
     phone: props.speaker.phone,
+    paused_until: props.speaker.paused_until ?? "",
+    pause_reason: props.speaker.pause_reason ?? "",
 });
 
 const submit = () => {

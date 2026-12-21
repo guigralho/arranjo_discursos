@@ -27,6 +27,8 @@ class SpeakerRequest extends FormRequest
         return [
             'name' => ['required', 'max:255'],
             'privilege' => ['required', Rule::in(['Ancião', 'Servo'])],
+            'paused_until' => ['nullable', 'date_format:d/m/Y'],
+            'pause_reason' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

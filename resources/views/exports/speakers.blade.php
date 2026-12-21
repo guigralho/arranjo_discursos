@@ -10,11 +10,15 @@
         <tr>
             <td>Temas</td>
         </tr>
-        @foreach($speaker->speeches as $speech)
+        @forelse($speaker->speeches as $speech)
             <tr>
                 <td>{{ $speech->number }} - {{ $speech->theme }}</td>
             </tr>
-        @endforeach
+        @empty
+            <tr>
+                <td style="font-style: italic">Nenhum tema cadastrado</td>
+            </tr>
+        @endforelse
         <tr>
             <td></td>
         </tr>

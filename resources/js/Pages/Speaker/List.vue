@@ -16,6 +16,7 @@ import TablePaginator from "@/Components/TablePaginator.vue";
 import { useDebounceSearch } from "@/composables/useDebounceSearch";
 import { usePersistedSelection } from "@/composables/usePersistedSelection";
 import { formatDate } from "@/composables/useDates";
+import RotationTags from "./Partials/RotationTags.vue";
 
 const props = defineProps({
     name: String,
@@ -32,7 +33,7 @@ const { filters, isLoading, hasActiveFilters, toggleOrder, setOrder, resetFilter
 
 const { selectedIds, clearSelection } = usePersistedSelection("speakers-selection");
 
-const LAST_SPEECH_FIELD = "max(send_speakers.date)";
+const LAST_SPEECH_FIELD = "last_speech_at";
 
 const sortOptions = [
     { field: "name", label: "Nome" },
@@ -60,7 +61,7 @@ const togglePage = () => {
 
 const downloadUrl = computed(() => route("speakers.download-speeches", { ids: selectedIds.value }));
 
-const lastSpeechLabel = (speaker) => formatDate(speaker.last_speech_made?.date) || null;
+const lastSpeechLabel = (speaker) => formatDate(speaker.last_speech_at) || null;
 
 const speakerToDelete = ref(null);
 </script>
@@ -163,6 +164,11 @@ const speakerToDelete = ref(null);
                                 class="font-medium text-stone-900 hover:underline dark:text-stone-100"
                                 >{{ speaker.name }}</Link
                             >
+                            <RotationTags
+                                :next-designation-at="speaker.next_designation_at"
+                                :paused-until="speaker.paused_until"
+                                class="ml-2 align-middle"
+                            />
                         </td>
                         <td class="px-3 py-3 text-stone-600 dark:text-stone-400">{{ speaker.privilege }}</td>
                         <td class="px-3 py-3"><PhoneLink :phone="speaker.phone" /></td>
@@ -208,6 +214,11 @@ const speakerToDelete = ref(null);
                             <span>{{ speaker.privilege }}</span>
                             <span v-if="lastSpeechLabel(speaker)">Último: <span class="tabular-nums">{{ lastSpeechLabel(speaker) }}</span></span>
                         </span>
+                        <RotationTags
+                            :next-designation-at="speaker.next_designation_at"
+                            :paused-until="speaker.paused_until"
+                            class="mt-1.5"
+                        />
                     </Link>
                     <IconButton
                         :icon="TrashIcon"

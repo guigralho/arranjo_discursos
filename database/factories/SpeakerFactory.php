@@ -20,7 +20,7 @@ class SpeakerFactory extends Factory
         return [
             'congregation_id' => 'Congregação '.fake()->unique()->lastName(),
             'name' => fake()->name(),
-            'privilege' => fake()->randomElement(['Ancião', 'Servo ministerial']),
+            'privilege' => fake()->randomElement(['Ancião', 'Servo']),
             'phone' => fake()->numerify('(11) 9####-####'),
         ];
     }

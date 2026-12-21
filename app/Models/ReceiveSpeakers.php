@@ -15,6 +15,7 @@ class ReceiveSpeakers extends Model
         'speech_id',
         'date',
         'speaker',
+        'speaker_id',
         'is_guest',
     ];
 
@@ -53,6 +54,14 @@ class ReceiveSpeakers extends Model
     public function schedule()
     {
         return $this->belongsTo(Schedule::class);
+    }
+
+    /**
+     * One of our own speakers giving the talk here; `speaker` keeps the name for exports.
+     */
+    public function ourSpeaker()
+    {
+        return $this->belongsTo(Speaker::class, 'speaker_id');
     }
 
     public function getDateAttribute($date)

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Schedule;
+use App\Models\Speaker;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
@@ -145,14 +146,21 @@ class ScheduleService
     /**
      * Save the weeks visiting speakers come to our congregation.
      *
-     * @param  array<int, array{id?: int|null, date: string, speech?: int|null, speaker?: string|null, is_guest?: bool}>  $weeks
+     * When one of our speakers gives the talk, the registered name replaces the typed one.
+     *
+     * @param  array<int, array{id?: int|null, date: string, speech?: int|null, speaker?: string|null, speaker_id?: int|null, is_guest?: bool}>  $weeks
      */
     public function syncReceiveWeeks(Schedule $schedule, array $weeks): void
     {
+        $ourSpeakerNames = Speaker::withTrashed()
+            ->whereKey(array_filter(array_column($weeks, 'speaker_id')))
+            ->pluck('name', 'id');
+
         $this->syncWeeks($schedule, 'toReceive', $weeks, fn (array $week): array => [
             'date' => dateConverter($week['date']),
             'speech_id' => $week['speech'] ?? null,
-            'speaker' => $week['speaker'] ?? null,
+            'speaker_id' => $week['speaker_id'] ?? null,
+            'speaker' => isset($week['speaker_id']) ? $ourSpeakerNames[$week['speaker_id']] : ($week['speaker'] ?? null),
             'is_guest' => (bool) ($week['is_guest'] ?? false),
         ]);
     }

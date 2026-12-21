@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PassengerController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ScheduleController;
+use App\Http\Controllers\ScheduleOfferController;
 use App\Http\Controllers\SpeakerController;
 use App\Http\Controllers\SpeakerSpeechController;
 use App\Http\Controllers\SpeechController;
@@ -46,6 +47,10 @@ Route::middleware('auth')->group(function () {
     Route::resource('/schedules', ScheduleController::class);
     Route::post('/schedules/save-receive/{schedule}', [ScheduleController::class, 'saveReceive'])->name('schedules.save-receive');
     Route::post('/schedules/save-send/{schedule}', [ScheduleController::class, 'saveSend'])->name('schedules.save-send');
+    Route::get('/schedules/{schedule}/offer', [ScheduleOfferController::class, 'show'])->name('schedules.offer.show');
+    Route::post('/schedules/{schedule}/offer', [ScheduleOfferController::class, 'store'])->name('schedules.offer.store');
+    Route::get('/schedules/{schedule}/offer/excel', [ScheduleOfferController::class, 'downloadExcel'])->name('schedules.offer.excel');
+    Route::get('/schedules/{schedule}/offer/pdf', [ScheduleOfferController::class, 'downloadPdf'])->name('schedules.offer.pdf');
     Route::get('/download-pdf/{schedule}', [ScheduleController::class, 'downloadPdf'])->name('download-pdf');
     Route::get('/download-csv/{schedule}', [ScheduleController::class, 'downloadCsv'])->name('download-csv');
     Route::get('/download-receive-speakers-csv/{schedule}', [ScheduleController::class, 'downloadReceiveSpeakersCsv'])->name('download-receive-speakers-csv');

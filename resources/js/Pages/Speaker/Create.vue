@@ -11,6 +11,8 @@ const form = useForm({
     privilege: "",
     name: "",
     phone: "",
+    paused_until: "",
+    pause_reason: "",
 });
 
 const submit = () => {
