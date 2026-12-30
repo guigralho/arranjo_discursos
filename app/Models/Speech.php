@@ -44,9 +44,12 @@ class Speech extends Model
         return $this->belongsToMany(Speaker::class);
     }
 
+    /**
+     * The latest time the theme is given here, including one already arranged; deleted arrangements do not count.
+     */
     public function lastMade()
     {
-        return $this->hasOne(ReceiveSpeakers::class)->orderBy('date', 'desc');
+        return $this->hasOne(ReceiveSpeakers::class)->whereHas('schedule')->orderBy('date', 'desc');
     }
 
     /**

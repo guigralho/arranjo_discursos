@@ -4,30 +4,22 @@ namespace App\Services;
 
 use App\Models\Speech;
 use Exception;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 class SpeechService
 {
-
-    /**
-     * @param Speech $speech
-     */
     public function __construct(
         public Speech $speech,
-    )
-    {
-    }
+    ) {}
 
-    /**
-     * @param $userId
-     */
     public function findSpeechById($userId)
     {
         return $this->query()->find($userId);
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Builder
+     * @return Builder
      */
     private function query()
     {
@@ -35,8 +27,7 @@ class SpeechService
     }
 
     /**
-     * @param array $search
-     * @return \Illuminate\Database\Eloquent\Builder
+     * @return Builder
      */
     public function list(array $search = [])
     {
@@ -57,20 +48,14 @@ class SpeechService
         }
 
         if ($moreThan2Years == 'true') {
-            $query =
-                $query->where(function ($query) use ($searchString) {
-                    return $query->orWhereDoesntHave('lastMade', function ($query) use ($searchString) {
-                        return $query->whereDate('date', '>', now()->sub(2, 'years'));
-                    })
-                        ->orWhereDoesntHave('lastMade');
-                });
+            $query = app(SpeechAvailabilityService::class)
+                ->availableSince($query, today()->subYears(SpeechAvailabilityService::REPEAT_WINDOW_YEARS));
         }
 
         return $query;
     }
 
     /**
-     * @param Speech $speech
      * @return array
      */
     public function update(Speech $speech)
@@ -79,15 +64,15 @@ class SpeechService
     }
 
     /**
-     * @param Speech $speech
      * @return array
      */
     public function create(Speech $speech)
     {
         try {
             DB::transaction(function () use ($speech) {
-                if (!$speech->save())
+                if (! $speech->save()) {
                     throw new Exception('Erro ao inserir no banco de dados');
+                }
 
                 return true;
             });
@@ -105,7 +90,6 @@ class SpeechService
     }
 
     /**
-     * @param Speech $speech
      * @return bool|null
      */
     public function delete(Speech $speech)

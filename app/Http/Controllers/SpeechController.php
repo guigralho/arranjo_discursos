@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SpeechRequest;
+use App\Models\ReceiveSpeakers;
 use App\Models\Speech;
 use App\Services\SpeechService;
-use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redirect;
@@ -43,10 +43,15 @@ class SpeechController extends Controller
             ->list($search)
             ->select('speeches.*')
             ->with(['speakers', 'lastMade'])
-            ->leftJoin('receive_speakers', function (JoinClause $join) {
-                $join->on('receive_speakers.speech_id', '=', 'speeches.id')
-                    ->where('receive_speakers.congregation_id', '=', auth()->user()->congregation_id);
-            })
+            ->leftJoinSub(
+                ReceiveSpeakers::query()
+                    ->whereHas('schedule')
+                    ->select(['receive_speakers.speech_id', 'receive_speakers.date']),
+                'receive_speakers',
+                'receive_speakers.speech_id',
+                '=',
+                'speeches.id'
+            )
             ->groupBy('speeches.id');
 
         if ($field == 'max(receive_speakers.date)') {
@@ -63,7 +68,7 @@ class SpeechController extends Controller
         return Inertia::render('Speech/List', [
             'name' => 'Discursos',
             'list' => $list,
-            'filters' => $this->request->only(['search', 'orderField', 'orderDir', 'page', 'hasSpeakers']),
+            'filters' => $this->request->only(['search', 'orderField', 'orderDir', 'page', 'hasSpeakers', 'moreThan2Years']),
         ]);
     }
 

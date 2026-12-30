@@ -17,6 +17,7 @@ const props = defineProps({
     schedule: Object,
     speeches: Array,
     speakers: Array,
+    speechDates: { type: [Object, Array], default: () => ({}) },
 });
 
 const form = useForm({
@@ -196,6 +197,7 @@ const meetingLabel = computed(() => [props.schedule.day, props.schedule.hour].fi
                     :save-route="route('schedules.save-receive', schedule.id)"
                     :schedule="schedule"
                     :speakers="speakers"
+                    :speech-dates="Array.isArray(speechDates) ? {} : speechDates"
                     :speeches="speeches"
                     variant="receive"
                 />

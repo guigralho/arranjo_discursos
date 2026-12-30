@@ -17,7 +17,7 @@ import TablePaginator from "@/Components/TablePaginator.vue";
 import FormField from "@/Components/Ui/FormField.vue";
 import { useDebounceSearch } from "@/composables/useDebounceSearch";
 import { vDatepicker } from "@/composables/vDatepicker";
-import { formatDate, toIsoDate } from "@/composables/useDates";
+import { formatDate, parseDate, startOfToday, toIsoDate } from "@/composables/useDates";
 import { useAccess } from "@/composables/useAccess";
 
 const props = defineProps({
@@ -53,6 +53,15 @@ const preparedLabel = (speech) => {
         return null;
     }
     return count === 1 ? "1 orador" : `${count} oradores`;
+};
+
+/** The latest date includes talks already arranged; a future one reads as scheduled, not as the last time. */
+const isScheduled = (speech) => parseDate(speech.last_made?.date) > startOfToday();
+const lastMadeLabel = (speech) => {
+    if (!speech.last_made?.date) {
+        return "Nunca";
+    }
+    return isScheduled(speech) ? `Agendado para ${speech.last_made.date}` : speech.last_made.date;
 };
 
 const speechToDelete = ref(null);
@@ -185,7 +194,7 @@ const saveBlock = () => {
                             <span v-if="isBlocked(speech)" class="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">{{ blockedLabel(speech) }}</span>
                         </td>
                         <td class="px-3 py-3.5 align-top leading-6 tabular-nums text-stone-600 dark:text-stone-400">
-                            {{ speech.last_made?.date ?? "Nunca" }}
+                            <span :class="isScheduled(speech) ? 'whitespace-nowrap font-medium text-clay-700 dark:text-clay-300' : ''">{{ lastMadeLabel(speech) }}</span>
                         </td>
                         <td class="px-3 py-3.5 align-top leading-6">
                             <span v-if="preparedLabel(speech)" class="inline-flex items-center gap-1.5 text-stone-700 dark:text-stone-300">
@@ -239,7 +248,8 @@ const saveBlock = () => {
                             <span class="block leading-6 text-stone-900 dark:text-stone-100">{{ speech.theme }}</span>
                             <span v-if="isBlocked(speech)" class="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">{{ blockedLabel(speech) }}</span>
                             <span class="mt-1 flex flex-wrap gap-x-3 text-xs text-stone-500 dark:text-stone-400">
-                                <span>Última vez: <span class="tabular-nums">{{ speech.last_made?.date ?? "nunca" }}</span></span>
+                                <span v-if="isScheduled(speech)" class="font-medium tabular-nums text-clay-700 dark:text-clay-300">{{ lastMadeLabel(speech) }}</span>
+                                <span v-else>Última vez: <span class="tabular-nums">{{ speech.last_made?.date ?? "nunca" }}</span></span>
                                 <span v-if="preparedLabel(speech)" class="inline-flex items-center gap-1">
                                     <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-pine-600 dark:bg-pine-400" />
                                     {{ preparedLabel(speech) }}

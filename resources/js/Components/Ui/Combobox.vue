@@ -17,6 +17,8 @@ const props = defineProps({
     valueKey: { type: String, default: "id" },
     /** Optional secondary text key (e.g. talk number), searched and shown in muted tone. */
     prefixKey: { type: String, default: null },
+    /** Optional key with a short note shown after the option (e.g. a date); display only, not searched. */
+    hintKey: { type: String, default: null },
     placeholder: { type: String, default: "Selecione..." },
     disabled: { type: Boolean, default: false },
     /** Value emitted when the selection is cleared. */
@@ -166,6 +168,11 @@ const showGroupHeader = (index) => {
                             <span :class="selected ? 'font-medium' : ''" class="min-w-0">
                                 {{ option[displayKey] }}
                             </span>
+                            <span
+                                v-if="hintKey && option[hintKey]"
+                                class="ml-auto shrink-0 pl-2 text-xs tabular-nums text-stone-500 dark:text-stone-400"
+                                >{{ option[hintKey] }}</span
+                            >
                         </li>
                     </ComboboxOption>
                 </template>

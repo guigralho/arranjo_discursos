@@ -11,6 +11,7 @@ use App\Models\Schedule;
 use App\Models\Speaker;
 use App\Models\Speech;
 use App\Services\ScheduleService;
+use App\Services\SpeechAvailabilityService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -84,7 +85,7 @@ class ScheduleController extends Controller
         ]);
     }
 
-    public function show($schedule)
+    public function show($schedule, SpeechAvailabilityService $speechAvailability)
     {
         $name = 'Alterar arranjo';
         $schedule = Schedule::whereId($schedule)
@@ -92,8 +93,9 @@ class ScheduleController extends Controller
             ->first();
         $speeches = Speech::usable()->orderBy('number')->get();
         $speakers = Speaker::orderBy('name')->get();
+        $speechDates = $schedule ? $speechAvailability->datesAround($schedule) : [];
 
-        return Inertia::render('Schedule/Show', compact('name', 'schedule', 'speeches', 'speakers'));
+        return Inertia::render('Schedule/Show', compact('name', 'schedule', 'speeches', 'speakers', 'speechDates'));
     }
 
     public function update(ScheduleRequest $scheduleRequest, Schedule $schedule)

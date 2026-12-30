@@ -2,12 +2,17 @@
 import { computed, reactive, ref, watch } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import axios from "axios";
-import { CalendarDaysIcon, ChatBubbleLeftEllipsisIcon, CheckCircleIcon } from "@heroicons/vue/20/solid";
+import {
+    CalendarDaysIcon,
+    ChatBubbleLeftEllipsisIcon,
+    CheckCircleIcon,
+    ExclamationTriangleIcon,
+} from "@heroicons/vue/20/solid";
 import Button from "@/Components/Ui/Button.vue";
 import Combobox from "@/Components/Ui/Combobox.vue";
 import EmptyState from "@/Components/Ui/EmptyState.vue";
 import Toggle from "@/Components/Ui/Toggle.vue";
-import { parseDate, weekdayName } from "@/composables/useDates";
+import { formatDate, parseDate, startOfToday, weekdayName } from "@/composables/useDates";
 import { vDatepicker } from "@/composables/vDatepicker";
 import { designationMessage, firstName, normalizePhone, whatsappUrl } from "@/composables/useWhatsapp";
 
@@ -16,8 +21,10 @@ import { designationMessage, firstName, normalizePhone, whatsappUrl } from "@/co
  * - receive: visiting speakers (free-text name) coming to our meetings, or one of our own speakers
  *   (speaker_id), so the talk counts in the rotation.
  * - send: our speakers (registered) going to the other congregation.
- * The payload posted is { weeks: [{ id, date: 'dd/mm/yyyy', speech, speaker, speaker_id, is_guest }] }; the id lets the
- * server update each row in place instead of recreating the month.
+ * The payload posted is { weeks: [{ id, date: 'dd/mm/yyyy', speech, speaker, speaker_id, is_guest, repeat_confirmed }] };
+ * the id lets the server update each row in place instead of recreating the month.
+ * On receive, a theme given here (or already arranged) less than two years from the week is flagged, and a new or
+ * changed choice needs "Repetir mesmo assim" before it can be saved.
  */
 const props = defineProps({
     variant: {
@@ -30,6 +37,8 @@ const props = defineProps({
     speeches: { type: Array, default: () => [] },
     speakers: { type: Array, default: () => [] },
     schedule: { type: Object, required: true },
+    /** Receive only: speech id => dates (yyyy-mm-dd) of the theme in other arrangements near this month. */
+    speechDates: { type: Object, default: () => ({}) },
 });
 
 const emit = defineEmits(["edit-details"]);
@@ -44,13 +53,17 @@ const fillWeeks = () => {
         date: item.date,
         speech: item.speech_id ?? "",
         speaker: isSend.value ? item.speaker_id ?? "" : item.speaker ?? "",
-        ...(isSend.value ? {} : { speaker_id: item.speaker_id ?? "", is_ours: !!item.speaker_id }),
+        ...(isSend.value ? {} : { speaker_id: item.speaker_id ?? "", is_ours: !!item.speaker_id, repeat_confirmed: false }),
         is_guest: !!item.is_guest,
     }));
     form.defaults();
 };
 
-watch(() => props.dates, fillWeeks, { immediate: true });
+/*
+ * Refill only when the saved rows really change: a failed save comes back with the same rows, and refilling then
+ * would wipe what was typed (including the "Repetir mesmo assim" choices the error asks for).
+ */
+watch(() => JSON.stringify(props.dates), fillWeeks, { immediate: true });
 
 const isSubmitting = ref(false);
 
@@ -59,6 +72,7 @@ const submit = () => {
     form.post(props.saveRoute, {
         preserveScroll: true,
         preserveState: true,
+        onSuccess: fillWeeks,
         onFinish: () => (isSubmitting.value = false),
     });
 };
@@ -98,8 +112,81 @@ watch(
 const speakerById = computed(() => Object.fromEntries(props.speakers.map((speaker) => [speaker.id, speaker])));
 const speechById = computed(() => Object.fromEntries(props.speeches.map((speech) => [speech.id, speech])));
 
-const speechOptionsFor = (week) => {
-    if (!isSend.value || !week.speaker || !preparedBySpeaker[week.speaker]) {
+/* ---------- Two-year rule (receive only) ---------- */
+const REPEAT_WINDOW_YEARS = 2;
+
+const shiftYears = (date, years) => new Date(date.getFullYear() + years, date.getMonth(), date.getDate());
+const shortDate = (date) => formatDate(date).slice(0, 5);
+
+const savedSpeechByRow = computed(() => Object.fromEntries(props.dates.map((item) => [item.id, item.speech_id ?? ""])));
+
+/**
+ * Why this theme clashes with the week: another week of this arrangement (only earlier ones when `earlierOnly`,
+ * matching the server, which asks on the second one), or the nearest other date less than two years away.
+ */
+const clashFor = (speechId, index, { earlierOnly = false } = {}) => {
+    const weekDate = parseDate(form.weeks[index]?.date);
+    if (!speechId || !weekDate) {
+        return null;
+    }
+    const sameMonth = form.weeks.findIndex(
+        (other, otherIndex) => otherIndex !== index && (!earlierOnly || otherIndex < index) && other.speech == speechId
+    );
+    if (sameMonth !== -1) {
+        return { kind: "month", date: parseDate(form.weeks[sameMonth].date) };
+    }
+    const from = shiftYears(weekDate, -REPEAT_WINDOW_YEARS);
+    const until = shiftYears(weekDate, REPEAT_WINDOW_YEARS);
+    const nearest = (props.speechDates[speechId] ?? [])
+        .map(parseDate)
+        .filter((date) => date > from && date < until)
+        .sort((a, b) => Math.abs(a - weekDate) - Math.abs(b - weekDate))[0];
+    if (!nearest) {
+        return null;
+    }
+    return { kind: nearest <= startOfToday() ? "past" : "future", date: nearest };
+};
+
+const rowClash = (week, index) => (isSend.value || !week.speech ? null : clashFor(week.speech, index, { earlierOnly: true }));
+
+const clashMessage = (clash) =>
+    ({
+        month: `Também escolhido em ${clash.date ? shortDate(clash.date) : "outra semana"} neste arranjo.`,
+        past: `Feito aqui em ${formatDate(clash.date)} (menos de 2 anos).`,
+        future: `Já agendado para ${formatDate(clash.date)} (menos de 2 anos).`,
+    })[clash.kind];
+
+/** A clash only needs confirming when the row is new or its theme changed since it was saved. */
+const needsRepeatConfirmation = (week, index) =>
+    !!rowClash(week, index) && (!week.id || savedSpeechByRow.value[week.id] != week.speech);
+
+const setSpeech = (week, speechId) => {
+    week.speech = speechId;
+    if (!isSend.value) {
+        week.repeat_confirmed = false;
+    }
+};
+
+const receiveSpeechOptions = (index) => {
+    const groups = { available: [], month: [], recent: [] };
+    for (const speech of props.speeches) {
+        const clash = clashFor(speech.id, index);
+        if (!clash) {
+            groups.available.push({ ...speech, group: "Disponíveis" });
+        } else if (clash.kind === "month") {
+            groups.month.push({ ...speech, group: "Já escolhido neste arranjo", hint: `em ${shortDate(clash.date)}` });
+        } else {
+            groups.recent.push({ ...speech, group: "Feito ou agendado há menos de 2 anos", hint: formatDate(clash.date) });
+        }
+    }
+    return [...groups.available, ...groups.month, ...groups.recent];
+};
+
+const speechOptionsFor = (week, index) => {
+    if (!isSend.value) {
+        return receiveSpeechOptions(index);
+    }
+    if (!week.speaker || !preparedBySpeaker[week.speaker]) {
         return props.speeches;
     }
     const preparedIds = new Set(preparedBySpeaker[week.speaker]);
@@ -169,7 +256,11 @@ const pickOurSpeaker = (week, speakerId) => {
 const speakerErrorFor = (index) => errorFor("speaker", index) ?? errorFor("speaker_id", index);
 
 const speechDescribedBy = (week, index) =>
-    [preparedHint(week) && idFor("speech-hint", index), errorFor("speech", index) && idFor("speech-error", index)]
+    [
+        preparedHint(week) && idFor("speech-hint", index),
+        rowClash(week, index) && idFor("speech-clash", index),
+        errorFor("speech", index) && idFor("speech-error", index),
+    ]
         .filter(Boolean)
         .join(" ") || undefined;
 
@@ -352,15 +443,33 @@ defineExpose({
                             </label>
                             <Combobox
                                 :id="idFor('speech', index)"
-                                v-model="week.speech"
                                 :described-by="speechDescribedBy(week, index)"
                                 :invalid="!!errorFor('speech', index)"
-                                :options="speechOptionsFor(week)"
+                                :model-value="week.speech"
+                                :options="speechOptionsFor(week, index)"
                                 display-key="theme"
                                 empty-value=""
+                                hint-key="hint"
                                 placeholder="Buscar por número ou tema"
                                 prefix-key="number"
+                                @update:model-value="setSpeech(week, $event)"
                             />
+                            <div v-if="rowClash(week, index)" class="mt-1.5 space-y-2">
+                                <p
+                                    v-if="!errorFor('speech', index)"
+                                    :id="idFor('speech-clash', index)"
+                                    class="flex items-start gap-1.5 text-xs font-medium text-clay-700 dark:text-clay-300"
+                                    role="status"
+                                >
+                                    <ExclamationTriangleIcon aria-hidden="true" class="mt-px h-3.5 w-3.5 shrink-0" />
+                                    {{ clashMessage(rowClash(week, index)) }}
+                                </p>
+                                <Toggle
+                                    v-if="needsRepeatConfirmation(week, index)"
+                                    v-model="week.repeat_confirmed"
+                                    label="Repetir mesmo assim"
+                                />
+                            </div>
                             <p
                                 v-if="preparedHint(week)"
                                 :id="idFor('speech-hint', index)"
