@@ -49,7 +49,6 @@ export const designationMessage = ({ speakerName, date, schedule, speech, respon
         `*Data:* ${day ? `${capitalize(weekdayName(day))}, ${date}` : date}`,
         `*Congregação:* ${schedule.congregation}`,
         schedule.address ? `*Endereço:* ${schedule.address}` : null,
-        schedule.address ? mapsUrl(schedule.address) : null,
         schedule.hour ? `*Horário:* ${schedule.hour}` : null,
         contact ? `*Contato:* ${contact}` : null,
         `*Tema:* ${speech.number} - ${speech.theme}`,
