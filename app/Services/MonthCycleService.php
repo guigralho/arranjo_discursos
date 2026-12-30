@@ -47,7 +47,9 @@ class MonthCycleService
      */
     private function steps(?Schedule $next): array
     {
-        $send = $next ? $next->toSend()->get() : collect();
+        // A send row left empty means none of our speakers goes that weekend, so only filled rows count.
+        $send = ($next ? $next->toSend()->get() : collect())
+            ->filter(fn (SendSpeakers $row) => $row->speaker_id || $row->speech_id);
         $placed = $send->filter(fn (SendSpeakers $row) => $row->speaker_id && $row->status !== SendSpeakers::STATUS_DECLINED);
         $receive = $next ? $next->toReceive()->get() : collect();
         $receiveFilled = $receive->filter(

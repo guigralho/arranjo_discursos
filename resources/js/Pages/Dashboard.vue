@@ -49,7 +49,8 @@ const agenda = computed(() => {
         speech: item.speech,
         isGuest: !!item.is_guest,
     }));
-    const send = (props.current.to_send ?? []).map((item) => ({
+    /** An empty send row means none of our speakers goes that weekend. */
+    const send = (props.current.to_send ?? []).filter((item) => item.speaker_id || item.speech_id).map((item) => ({
         key: `s-${item.id ?? item.date}`,
         direction: "send",
         date: parseDate(item.date),

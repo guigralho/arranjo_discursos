@@ -69,16 +69,17 @@ const changeTab = (index) => {
     history.replaceState(history.state, "", `#${tabs[index].key}`);
 };
 
-const completion = (rows, speakerKey) => {
-    const total = rows?.length ?? 0;
-    const done = (rows ?? []).filter(
+const completion = (rows, speakerKey, emptyMeansNone = false) => {
+    /** Send rows left empty mean nobody of ours goes that weekend: they are not pending. */
+    const counted = (rows ?? []).filter((row) => !emptyMeansNone || row[speakerKey] || row.speech_id);
+    const done = counted.filter(
         (row) => row.is_cancelled || (row[speakerKey] && row.speech_id && row.status !== "declined")
     ).length;
-    return { total, done };
+    return { total: counted.length, done };
 };
 
 const receiveCompletion = computed(() => completion(props.schedule.to_receive, "speaker"));
-const sendCompletion = computed(() => completion(props.schedule.to_send, "speaker_id"));
+const sendCompletion = computed(() => completion(props.schedule.to_send, "speaker_id", true));
 const counts = computed(() => [receiveCompletion.value, sendCompletion.value, null]);
 
 /* ---------- Unsaved-changes guard ---------- */

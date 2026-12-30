@@ -18,7 +18,7 @@ class MonthCycleTest extends TestCase
 
     private const CONGREGATION = 'Congregação Norte';
 
-    public function test_dashboard_shows_where_next_months_cycle_stands(): void
+    public function test_dashboard_shows_where_next_months_cycle_stands_ignoring_weekends_nobody_goes(): void
     {
         $this->travelTo('2027-01-10 09:00:00');
         $user = User::factory()->forCongregation(self::CONGREGATION)->create();
@@ -38,6 +38,7 @@ class MonthCycleTest extends TestCase
         $waiting->forceFill(['status' => SendSpeakers::STATUS_INVITED, 'invited_at' => now()->subDays(4)])->save();
         $recent = SendSpeakers::factory()->for($next)->create(['date' => '2027-02-21', 'speaker_id' => $complete->id]);
         $recent->forceFill(['status' => SendSpeakers::STATUS_INVITED, 'invited_at' => now()->subDay()])->save();
+        SendSpeakers::factory()->for($next)->create(['date' => '2027-02-28']);
         ReceiveSpeakers::factory()->for($next)->create(['date' => '2027-02-06', 'speaker' => 'Visitante', 'speech_id' => $speech->id]);
         ReceiveSpeakers::factory()->for($next)->create(['date' => '2027-02-13', 'is_cancelled' => true]);
         ReceiveSpeakers::factory()->for($next)->create(['date' => '2027-02-20']);

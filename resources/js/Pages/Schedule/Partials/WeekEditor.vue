@@ -228,12 +228,26 @@ const preparedHint = (week) => {
 
 /* ---------- Row helpers ---------- */
 /** A cancelled visit needs nothing else. */
+/** Send only: not every weekend has one of our speakers going, so a row left empty means nobody goes that day. */
+const isNoSend = (week) => isSend.value && !week.speaker && !week.speech;
+
 const isComplete = (week) => {
     if (!isSend.value && week.is_cancelled) {
         return true;
     }
     return !!week.speaker && !!week.speech && !(isSend.value && needsSubstitute(week));
 };
+
+const rowState = (week) => {
+    if (isNoSend(week)) {
+        return { label: "Sem envio", tone: "text-stone-500 dark:text-stone-400" };
+    }
+    return isComplete(week)
+        ? { label: "Completa", tone: "text-pine-700 dark:text-pine-400" }
+        : { label: "A definir", tone: "text-clay-700 dark:text-clay-300" };
+};
+const noSendCount = computed(() => form.weeks.filter(isNoSend).length);
+const countedWeeks = computed(() => form.weeks.length - noSendCount.value);
 const completeCount = computed(() => form.weeks.filter(isComplete).length);
 
 const weekdayFor = (week) => weekdayName(parseDate(week.date));
@@ -404,8 +418,14 @@ defineExpose({
                     >
                         <!-- Status -->
                         <div class="hidden pt-2.5 lg:block">
+                            <span
+                                v-if="isNoSend(week)"
+                                aria-label="Sem envio"
+                                class="mt-2 block h-0.5 w-4 rounded-full bg-stone-300 dark:bg-stone-600"
+                                role="img"
+                            />
                             <CheckCircleIcon
-                                v-if="isComplete(week)"
+                                v-else-if="isComplete(week)"
                                 aria-label="Completa"
                                 class="h-5 w-5 text-pine-600 dark:text-pine-400"
                                 role="img"
@@ -424,11 +444,7 @@ defineExpose({
                                 <label :for="idFor('date', index)" class="text-sm font-medium text-stone-800 dark:text-stone-200">
                                     Data
                                 </label>
-                                <span
-                                    :class="isComplete(week) ? 'text-pine-700 dark:text-pine-400' : 'text-clay-700 dark:text-clay-300'"
-                                    class="text-xs font-medium"
-                                    >{{ isComplete(week) ? "Completa" : "A definir" }}</span
-                                >
+                                <span :class="rowState(week).tone" class="text-xs font-medium">{{ rowState(week).label }}</span>
                             </div>
                             <input
                                 :id="idFor('date', index)"
@@ -667,8 +683,14 @@ defineExpose({
                 class="sticky bottom-[4.5rem] z-20 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 bg-white/95 px-4 py-3 shadow-float backdrop-blur dark:border-stone-800 dark:bg-stone-900/95 lg:bottom-4"
             >
                 <p class="text-sm text-stone-600 dark:text-stone-400">
-                    <span class="font-medium tabular-nums text-stone-900 dark:text-stone-100">{{ completeCount }}</span>
-                    de <span class="tabular-nums">{{ form.weeks.length }}</span> completas
+                    <template v-if="countedWeeks > 0">
+                        <span class="font-medium tabular-nums text-stone-900 dark:text-stone-100">{{ completeCount }}</span>
+                        de <span class="tabular-nums">{{ countedWeeks }}</span> completas
+                    </template>
+                    <template v-else>Nenhum orador escalado</template>
+                    <span v-if="noSendCount" class="text-stone-500 dark:text-stone-400">
+                        · {{ noSendCount }} {{ noSendCount === 1 ? "data sem envio" : "datas sem envio" }}
+                    </span>
                     <span v-if="form.isDirty" class="ml-2 inline-flex items-center gap-1.5 font-medium text-clay-700 dark:text-clay-300">
                         <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-clay-500" />
                         Alterações não salvas{{ isSend ? " · salve antes de convidar" : "" }}
