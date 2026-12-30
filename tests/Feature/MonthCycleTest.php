@@ -40,7 +40,7 @@ class MonthCycleTest extends TestCase
         $recent->forceFill(['status' => SendSpeakers::STATUS_INVITED, 'invited_at' => now()->subDay()])->save();
         SendSpeakers::factory()->for($next)->create(['date' => '2027-02-28']);
         ReceiveSpeakers::factory()->for($next)->create(['date' => '2027-02-06', 'speaker' => 'Visitante', 'speech_id' => $speech->id]);
-        ReceiveSpeakers::factory()->for($next)->create(['date' => '2027-02-13', 'is_cancelled' => true]);
+        ReceiveSpeakers::factory()->for($next)->create(['date' => '2027-02-13', 'speaker' => 'Outro', 'speech_id' => $speech->id]);
         ReceiveSpeakers::factory()->for($next)->create(['date' => '2027-02-20']);
 
         $this->get(route('dashboard'))

@@ -53,7 +53,7 @@ class MonthCycleService
         $placed = $send->filter(fn (SendSpeakers $row) => $row->speaker_id && $row->status !== SendSpeakers::STATUS_DECLINED);
         $receive = $next ? $next->toReceive()->get() : collect();
         $receiveFilled = $receive->filter(
-            fn (ReceiveSpeakers $row) => $row->is_cancelled || (($row->getAttributes()['speaker'] ?? null) && $row->speech_id)
+            fn (ReceiveSpeakers $row) => ($row->getAttributes()['speaker'] ?? null) && $row->speech_id
         );
         $withTheme = $placed->filter(fn (SendSpeakers $row) => $row->speech_id);
         $invited = $placed->filter(fn (SendSpeakers $row) => $row->status !== SendSpeakers::STATUS_PENDING);

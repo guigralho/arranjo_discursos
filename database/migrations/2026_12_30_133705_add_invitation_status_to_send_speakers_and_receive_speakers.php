@@ -21,10 +21,6 @@ return new class extends Migration
             $table->uuid('response_token')->nullable()->unique()->after('responded_at');
         });
 
-        Schema::table('receive_speakers', function (Blueprint $table) {
-            $table->boolean('is_cancelled')->default(false)->after('is_guest');
-        });
-
         DB::table('send_speakers')
             ->whereNotNull('speaker_id')
             ->where('date', '<', now()->toDateString())
@@ -42,10 +38,6 @@ return new class extends Migration
         Schema::table('send_speakers', function (Blueprint $table) {
             $table->dropUnique(['response_token']);
             $table->dropColumn(['status', 'invited_at', 'responded_at', 'response_token']);
-        });
-
-        Schema::table('receive_speakers', function (Blueprint $table) {
-            $table->dropColumn('is_cancelled');
         });
     }
 };

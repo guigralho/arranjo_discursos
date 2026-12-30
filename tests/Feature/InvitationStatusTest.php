@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\ReceiveSpeakers;
 use App\Models\Schedule;
 use App\Models\SendSpeakers;
 use App\Models\Speaker;
@@ -166,32 +165,18 @@ class InvitationStatusTest extends TestCase
         $this->get(route('designations.show', $current->response_token))->assertNotFound();
     }
 
-    public function test_declined_invitations_and_cancelled_visits_do_not_count_as_talks(): void
+    public function test_declined_invitations_do_not_count_as_talks(): void
     {
         $this->sendRow(['date' => '2026-12-06'])->forceFill(['status' => SendSpeakers::STATUS_DECLINED])->save();
         $elsewhere = Schedule::factory()->forCongregation(self::CONGREGATION)->create(['month' => '2027-03-01']);
         SendSpeakers::factory()->for($elsewhere)->create(['date' => '2027-03-07', 'speaker_id' => $this->speaker->id])
             ->forceFill(['status' => SendSpeakers::STATUS_DECLINED])->save();
-        ReceiveSpeakers::factory()->for($elsewhere)->create([
-            'date' => '2026-11-14', 'speaker_id' => $this->speaker->id, 'speaker' => 'João Silva', 'is_cancelled' => true,
-        ]);
         $this->actingAs($this->user);
 
         $queue = app(SpeakerRotationService::class)->queueFor($this->schedule);
 
         $this->assertTrue($queue->contains('id', $this->speaker->id));
         $this->assertNull($queue->firstWhere('id', $this->speaker->id)->last_speech_at);
-    }
-
-    public function test_cancelled_visit_frees_the_theme(): void
-    {
-        $speech = Speech::factory()->create();
-        ReceiveSpeakers::factory()->for(Schedule::factory()->forCongregation(self::CONGREGATION))
-            ->create(['date' => '2026-06-06', 'speech_id' => $speech->id, 'is_cancelled' => true]);
-
-        $this->actingAs($this->user)->post(route('schedules.save-receive', $this->schedule), [
-            'weeks' => [['date' => '06/02/2027', 'speech' => $speech->id, 'speaker' => 'Visitante']],
-        ])->assertSessionHasNoErrors();
     }
 
     public function test_substitutes_skip_speakers_already_placed_and_prefer_who_prepared_the_theme(): void

@@ -73,7 +73,7 @@ const completion = (rows, speakerKey, emptyMeansNone = false) => {
     /** Send rows left empty mean nobody of ours goes that weekend: they are not pending. */
     const counted = (rows ?? []).filter((row) => !emptyMeansNone || row[speakerKey] || row.speech_id);
     const done = counted.filter(
-        (row) => row.is_cancelled || (row[speakerKey] && row.speech_id && row.status !== "declined")
+        (row) => row[speakerKey] && row.speech_id && row.status !== "declined"
     ).length;
     return { total: counted.length, done };
 };
@@ -141,7 +141,7 @@ const summaryLink = (withPhones) => {
         return { date: row.date, speakerName: speaker?.name, phone: speaker?.phone, speech: speaker ? speechById[row.speech_id] : null };
     });
     const theirs = (props.schedule.to_receive ?? [])
-        .filter((row) => !row.is_guest && !row.is_cancelled && !row.speaker_id)
+        .filter((row) => !row.is_guest && !row.speaker_id)
         .map((row) => ({ date: row.date, speakerName: row.speaker, speech: speechById[row.speech_id] }));
     return whatsappUrl(
         props.schedule.phone,

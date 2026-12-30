@@ -59,7 +59,6 @@ const fillWeeks = () => {
             : {
                   speaker_id: item.speaker_id ?? "",
                   is_ours: !!item.speaker_id,
-                  is_cancelled: !!item.is_cancelled,
                   repeat_confirmed: false,
               }),
         is_guest: !!item.is_guest,
@@ -134,12 +133,12 @@ const savedSpeechByRow = computed(() => Object.fromEntries(props.dates.map((item
  */
 const clashFor = (speechId, index, { earlierOnly = false } = {}) => {
     const weekDate = parseDate(form.weeks[index]?.date);
-    if (!speechId || !weekDate || form.weeks[index]?.is_cancelled) {
+    if (!speechId || !weekDate) {
         return null;
     }
     const sameMonth = form.weeks.findIndex(
         (other, otherIndex) =>
-            otherIndex !== index && (!earlierOnly || otherIndex < index) && !other.is_cancelled && other.speech == speechId
+            otherIndex !== index && (!earlierOnly || otherIndex < index) && other.speech == speechId
     );
     if (sameMonth !== -1) {
         return { kind: "month", date: parseDate(form.weeks[sameMonth].date) };
@@ -227,16 +226,10 @@ const preparedHint = (week) => {
 };
 
 /* ---------- Row helpers ---------- */
-/** A cancelled visit needs nothing else. */
 /** Send only: not every weekend has one of our speakers going, so a row left empty means nobody goes that day. */
 const isNoSend = (week) => isSend.value && !week.speaker && !week.speech;
 
-const isComplete = (week) => {
-    if (!isSend.value && week.is_cancelled) {
-        return true;
-    }
-    return !!week.speaker && !!week.speech && !(isSend.value && needsSubstitute(week));
-};
+const isComplete = (week) => !!week.speaker && !!week.speech && !(isSend.value && needsSubstitute(week));
 
 const rowState = (week) => {
     if (isNoSend(week)) {
@@ -522,7 +515,6 @@ defineExpose({
                             <div v-if="!isSend" class="mt-2 flex flex-col gap-2">
                                 <Toggle :model-value="week.is_ours" label="Orador da nossa congregação" @update:model-value="setOurs(week, $event)" />
                                 <Toggle v-model="week.is_guest" label="É um convite" />
-                                <Toggle v-model="week.is_cancelled" label="Visita não realizada" />
                             </div>
                         </div>
 

@@ -17,7 +17,6 @@ class ReceiveSpeakers extends Model
         'speaker',
         'speaker_id',
         'is_guest',
-        'is_cancelled',
     ];
 
     /**
@@ -29,7 +28,6 @@ class ReceiveSpeakers extends Model
     {
         return [
             'is_guest' => 'boolean',
-            'is_cancelled' => 'boolean',
         ];
     }
 

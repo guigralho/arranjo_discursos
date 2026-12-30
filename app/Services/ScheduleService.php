@@ -244,7 +244,7 @@ class ScheduleService
      *
      * When one of our speakers gives the talk, the registered name replaces the typed one.
      *
-     * @param  array<int, array{id?: int|null, date: string, speech?: int|null, speaker?: string|null, speaker_id?: int|null, is_guest?: bool, is_cancelled?: bool}>  $weeks
+     * @param  array<int, array{id?: int|null, date: string, speech?: int|null, speaker?: string|null, speaker_id?: int|null, is_guest?: bool}>  $weeks
      */
     public function syncReceiveWeeks(Schedule $schedule, array $weeks): void
     {
@@ -258,7 +258,6 @@ class ScheduleService
             'speaker_id' => $week['speaker_id'] ?? null,
             'speaker' => isset($week['speaker_id']) ? $ourSpeakerNames[$week['speaker_id']] : ($week['speaker'] ?? null),
             'is_guest' => (bool) ($week['is_guest'] ?? false),
-            'is_cancelled' => (bool) ($week['is_cancelled'] ?? false),
         ]);
     }
 

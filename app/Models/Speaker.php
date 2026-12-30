@@ -133,7 +133,7 @@ class Speaker extends Model
      */
     public static function talksIn(string $table): QueryBuilder
     {
-        return self::withoutCalledOff(
+        return self::withoutDeclined(
             DB::table("{$table} as talks")
                 ->join('schedules', 'schedules.id', '=', 'talks.schedule_id')
                 ->whereNull('schedules.deleted_at')
@@ -143,15 +143,15 @@ class Speaker extends Model
     }
 
     /**
-     * Leave out talks that will not happen: invitations the speaker declined and visits marked as cancelled.
+     * Leave out invitations the speaker declined: those talks will not happen.
      *
      * @param  'send_speakers'|'receive_speakers'  $table
      */
-    public static function withoutCalledOff(QueryBuilder $talks, string $table, string $alias = 'talks'): QueryBuilder
+    public static function withoutDeclined(QueryBuilder $talks, string $table, string $alias = 'talks'): QueryBuilder
     {
         return $table === 'send_speakers'
             ? $talks->where("{$alias}.status", '!=', SendSpeakers::STATUS_DECLINED)
-            : $talks->where("{$alias}.is_cancelled", false);
+            : $talks;
     }
 
     public function getCreatedAtAttribute($date): ?string
