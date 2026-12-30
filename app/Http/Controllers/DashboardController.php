@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Schedule;
+use App\Services\MonthCycleService;
 use Carbon\Carbon;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(MonthCycleService $cycle): Response
     {
         $current = Schedule::query()
             ->with(['toReceive.speech', 'toSend.speech', 'toSend.speaker'])
@@ -21,6 +23,10 @@ class DashboardController extends Controller
             ->whereDate('month', $nextDate)
             ->first();
 
-        return Inertia::render('Dashboard', compact('current', 'next'));
+        return Inertia::render('Dashboard', [
+            'current' => $current,
+            'next' => $next,
+            'cycle' => $cycle->summary($next),
+        ]);
     }
 }

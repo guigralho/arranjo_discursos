@@ -133,10 +133,25 @@ class Speaker extends Model
      */
     public static function talksIn(string $table): QueryBuilder
     {
-        return DB::table("{$table} as talks")
-            ->join('schedules', 'schedules.id', '=', 'talks.schedule_id')
-            ->whereNull('schedules.deleted_at')
-            ->whereColumn('talks.speaker_id', 'speakers.id');
+        return self::withoutCalledOff(
+            DB::table("{$table} as talks")
+                ->join('schedules', 'schedules.id', '=', 'talks.schedule_id')
+                ->whereNull('schedules.deleted_at')
+                ->whereColumn('talks.speaker_id', 'speakers.id'),
+            $table
+        );
+    }
+
+    /**
+     * Leave out talks that will not happen: invitations the speaker declined and visits marked as cancelled.
+     *
+     * @param  'send_speakers'|'receive_speakers'  $table
+     */
+    public static function withoutCalledOff(QueryBuilder $talks, string $table, string $alias = 'talks'): QueryBuilder
+    {
+        return $table === 'send_speakers'
+            ? $talks->where("{$alias}.status", '!=', SendSpeakers::STATUS_DECLINED)
+            : $talks->where("{$alias}.is_cancelled", false);
     }
 
     public function getCreatedAtAttribute($date): ?string

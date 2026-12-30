@@ -38,7 +38,7 @@ const greeting = (name) => (firstName(name) ? `Olá, ${firstName(name)}! Tudo be
  *
  * @param {{ speakerName: string, date: string, schedule: object, speech: { number: number, theme: string } }} details
  */
-export const designationMessage = ({ speakerName, date, schedule, speech }) => {
+export const designationMessage = ({ speakerName, date, schedule, speech, responseUrl = null }) => {
     const day = parseDate(date);
     const contact = [schedule.contact, schedule.phone].filter(Boolean).join(" - ");
     const lines = [
@@ -54,7 +54,9 @@ export const designationMessage = ({ speakerName, date, schedule, speech }) => {
         contact ? `*Contato:* ${contact}` : null,
         `*Tema:* ${speech.number} - ${speech.theme}`,
         "",
-        "Por favor, me confirme se poderá fazer o discurso nesse dia.",
+        responseUrl
+            ? `Por favor, confirme por este link se poderá fazer o discurso nesse dia: ${responseUrl}`
+            : "Por favor, me confirme se poderá fazer o discurso nesse dia.",
     ];
     return lines.filter((line) => line !== null).join("\n");
 };
@@ -89,3 +91,60 @@ export const offerMessage = ({ contactName, monthText, speakerNames, ourDates })
 
     return lines.join("\n");
 };
+
+const dayLabel = (date) => {
+    const day = parseDate(date);
+    return day ? `${capitalize(weekdayShort(day))} ${shortDate(day)}` : String(date ?? "");
+};
+
+const speechLabel = (speech) => (speech ? `nº ${speech.number} – ${speech.theme}` : "tema a definir");
+
+/**
+ * Tells the partner that one of our speakers declined and who goes instead.
+ *
+ * @param {{ contactName: ?string, date: string, oldName: string, newName: string, speech: ?object, keepsSpeech: boolean }} details
+ */
+export const substitutionMessage = ({ contactName, date, oldName, newName, speech, keepsSpeech }) =>
+    [
+        greeting(contactName),
+        "",
+        `Uma mudança no arranjo: ${oldName} não poderá ir em ${dayLabel(date)}.`,
+        keepsSpeech && speech
+            ? `No lugar dele vai ${newName}, com o mesmo tema (${speechLabel(speech)}).`
+            : `No lugar dele vai ${newName}. O tema eu te confirmo em seguida.`,
+    ].join("\n");
+
+/**
+ * The month closed with the partner: who goes, who comes, dates and themes.
+ *
+ * @param {{
+ *   contactName: ?string,
+ *   monthText: string,
+ *   ours: { date: string, speakerName: ?string, speech: ?object, phone: ?string }[],
+ *   theirs: { date: string, speakerName: ?string, speech: ?object }[],
+ *   withPhones: boolean,
+ * }} details
+ */
+export const partnerSummaryMessage = ({ contactName, monthText, ours, theirs, withPhones }) => {
+    const lines = [greeting(contactName), "", `Segue o resumo do arranjo de ${monthText}:`];
+    if (ours.length) {
+        lines.push(
+            "",
+            "*Nossos oradores (vão até vocês):*",
+            ...ours.map((row) =>
+                [dayLabel(row.date), row.speakerName ?? "orador a definir", speechLabel(row.speech), withPhones ? row.phone : null]
+                    .filter(Boolean)
+                    .join(" – ")
+            )
+        );
+    }
+    if (theirs.length) {
+        lines.push(
+            "",
+            "*Seus oradores (vêm até nós):*",
+            ...theirs.map((row) => [dayLabel(row.date), row.speakerName || "orador a definir", speechLabel(row.speech)].join(" – "))
+        );
+    }
+    return lines.join("\n");
+};
+

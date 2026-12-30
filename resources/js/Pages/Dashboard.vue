@@ -8,6 +8,7 @@ import EmptyState from "@/Components/Ui/EmptyState.vue";
 import DirectionTag from "@/Components/Ui/DirectionTag.vue";
 import PhoneLink from "@/Components/Ui/PhoneLink.vue";
 import { useAccess } from "@/composables/useAccess";
+import MonthCycle from "./Dashboard/Partials/MonthCycle.vue";
 import {
     capitalize,
     formatDate,
@@ -22,6 +23,7 @@ import {
 const props = defineProps({
     current: Object,
     next: Object,
+    cycle: Object,
 });
 
 const { canSeeArrangements } = useAccess();
@@ -242,7 +244,10 @@ const hasOutsideMonth = computed(() => agenda.value.some(isOutsideMonth));
                 </dl>
             </section>
 
-            <section aria-labelledby="next-title" class="border-t border-stone-200 pt-6 dark:border-stone-800">
+            <div v-if="next && canSeeArrangements" class="border-t border-stone-200 pt-6 dark:border-stone-800">
+                <MonthCycle :cycle="cycle" />
+            </div>
+            <section v-else aria-labelledby="next-title" class="border-t border-stone-200 pt-6 dark:border-stone-800">
                 <p class="eyebrow mb-2">Próximo mês</p>
                 <h2 id="next-title" class="text-base font-semibold text-stone-900 dark:text-stone-100">{{ nextMonthTitle }}</h2>
                 <template v-if="next">
@@ -285,7 +290,10 @@ const hasOutsideMonth = computed(() => agenda.value.some(isOutsideMonth));
                 </Button>
             </EmptyState>
         </div>
-        <section v-if="next" aria-labelledby="next-only-title" class="flex flex-wrap items-center justify-between gap-3">
+        <div v-if="next && canSeeArrangements" class="max-w-md">
+            <MonthCycle :cycle="cycle" />
+        </div>
+        <section v-else-if="next" aria-labelledby="next-only-title" class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <p class="eyebrow mb-1">Próximo mês · {{ nextMonthTitle }}</p>
                 <h2 id="next-only-title" class="font-medium text-stone-900 dark:text-stone-100">{{ next.congregation }}</h2>

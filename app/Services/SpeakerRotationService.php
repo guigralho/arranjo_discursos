@@ -54,5 +54,7 @@ class SpeakerRotationService
             ->whereColumn('talks.speaker_id', 'speakers.id')
             ->where('talks.date', '>', $today->toDateString())
             ->where('talks.schedule_id', '!=', $schedule->id);
+
+        Speaker::withoutCalledOff($talks, $table);
     }
 }

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref, watch } from "vue";
-import { useForm } from "@inertiajs/vue3";
+import { router, useForm } from "@inertiajs/vue3";
 import axios from "axios";
 import {
     CalendarDaysIcon,
@@ -12,9 +12,10 @@ import Button from "@/Components/Ui/Button.vue";
 import Combobox from "@/Components/Ui/Combobox.vue";
 import EmptyState from "@/Components/Ui/EmptyState.vue";
 import Toggle from "@/Components/Ui/Toggle.vue";
+import InvitationStatus from "./InvitationStatus.vue";
 import { formatDate, parseDate, startOfToday, weekdayName } from "@/composables/useDates";
 import { vDatepicker } from "@/composables/vDatepicker";
-import { designationMessage, firstName, normalizePhone, whatsappUrl } from "@/composables/useWhatsapp";
+import { designationMessage, firstName, normalizePhone, substitutionMessage, whatsappUrl } from "@/composables/useWhatsapp";
 
 /**
  * Editor for one direction of a monthly arrangement.
@@ -53,7 +54,14 @@ const fillWeeks = () => {
         date: item.date,
         speech: item.speech_id ?? "",
         speaker: isSend.value ? item.speaker_id ?? "" : item.speaker ?? "",
-        ...(isSend.value ? {} : { speaker_id: item.speaker_id ?? "", is_ours: !!item.speaker_id, repeat_confirmed: false }),
+        ...(isSend.value
+            ? {}
+            : {
+                  speaker_id: item.speaker_id ?? "",
+                  is_ours: !!item.speaker_id,
+                  is_cancelled: !!item.is_cancelled,
+                  repeat_confirmed: false,
+              }),
         is_guest: !!item.is_guest,
     }));
     form.defaults();
@@ -126,11 +134,12 @@ const savedSpeechByRow = computed(() => Object.fromEntries(props.dates.map((item
  */
 const clashFor = (speechId, index, { earlierOnly = false } = {}) => {
     const weekDate = parseDate(form.weeks[index]?.date);
-    if (!speechId || !weekDate) {
+    if (!speechId || !weekDate || form.weeks[index]?.is_cancelled) {
         return null;
     }
     const sameMonth = form.weeks.findIndex(
-        (other, otherIndex) => otherIndex !== index && (!earlierOnly || otherIndex < index) && other.speech == speechId
+        (other, otherIndex) =>
+            otherIndex !== index && (!earlierOnly || otherIndex < index) && !other.is_cancelled && other.speech == speechId
     );
     if (sameMonth !== -1) {
         return { kind: "month", date: parseDate(form.weeks[sameMonth].date) };
@@ -218,10 +227,23 @@ const preparedHint = (week) => {
 };
 
 /* ---------- Row helpers ---------- */
-const isComplete = (week) => !!week.speaker && !!week.speech;
+/** A cancelled visit needs nothing else. */
+const isComplete = (week) => {
+    if (!isSend.value && week.is_cancelled) {
+        return true;
+    }
+    return !!week.speaker && !!week.speech && !(isSend.value && needsSubstitute(week));
+};
 const completeCount = computed(() => form.weeks.filter(isComplete).length);
 
 const weekdayFor = (week) => weekdayName(parseDate(week.date));
+
+/** Send only: the saved row behind a form row, with its invitation status and response token. */
+const savedRowById = computed(() => Object.fromEntries(props.dates.map((item) => [item.id, item])));
+const savedRowFor = (week) => (week.id ? savedRowById.value[week.id] : null);
+
+/** Invitations go out from saved rows only, so the message, the status and the response link agree. */
+const canInvite = (week) => !form.isDirty && !!savedRowFor(week)?.speaker_id;
 
 const whatsappLink = (week) => {
     const speaker = speakerById.value[week.speaker];
@@ -229,9 +251,63 @@ const whatsappLink = (week) => {
     if (!speaker || !speech || !normalizePhone(speaker.phone)) {
         return null;
     }
-    const message = designationMessage({ speakerName: speaker.name, date: week.date, schedule: props.schedule, speech });
+    const token = savedRowFor(week)?.response_token;
+    const message = designationMessage({
+        speakerName: speaker.name,
+        date: week.date,
+        schedule: props.schedule,
+        speech,
+        responseUrl: token ? route("designations.show", token) : null,
+    });
     return whatsappUrl(speaker.phone, message);
 };
+
+/* ---------- Replacing a speaker who declined (send only) ---------- */
+const substitutes = reactive({});
+
+const isDeclined = (week) => savedRowFor(week)?.status === "declined";
+/** The declined speaker is still on the row: offer replacements. */
+const needsSubstitute = (week) => isDeclined(week) && week.speaker == savedRowFor(week)?.speaker_id;
+/** A replacement was picked (not saved yet): offer the notice to the partner. */
+const replacedSpeaker = (week) =>
+    isDeclined(week) && week.speaker && week.speaker != savedRowFor(week)?.speaker_id
+        ? speakerById.value[savedRowFor(week).speaker_id]
+        : null;
+
+const loadSubstitutes = async (week) => {
+    substitutes[week.id] = { status: "loading", candidates: [] };
+    try {
+        const { data } = await axios.get(route("send-speakers.substitutes", week.id));
+        substitutes[week.id] = { status: "ready", candidates: data.candidates };
+    } catch (error) {
+        substitutes[week.id] = { status: "failed", candidates: [] };
+    }
+};
+
+const pickSubstitute = (week, speakerId) => {
+    week.speaker = speakerId;
+};
+
+const substitutionLink = (week) => {
+    const oldSpeaker = replacedSpeaker(week);
+    const newSpeaker = speakerById.value[week.speaker];
+    if (!oldSpeaker || !newSpeaker) {
+        return null;
+    }
+    const speech = speechById.value[week.speech];
+    const message = substitutionMessage({
+        contactName: props.schedule.contact,
+        date: week.date,
+        oldName: oldSpeaker.name,
+        newName: newSpeaker.name,
+        speech,
+        keepsSpeech: !!speech && (preparedBySpeaker[week.speaker] ?? []).includes(speech.id),
+    });
+    return whatsappUrl(props.schedule.phone, message);
+};
+
+const markInvited = (week) =>
+    router.post(route("send-speakers.invite", week.id), {}, { preserveScroll: true, preserveState: true });
 
 const hasSpeakerWithoutPhone = (week) =>
     isSend.value && week.speaker && week.speech && !normalizePhone(speakerById.value[week.speaker]?.phone);
@@ -289,7 +365,7 @@ defineExpose({
 </script>
 
 <template>
-    <div>
+    <div :style="{ '--extra-col': isSend ? '12.5rem' : '8.5rem' }">
         <EmptyState
             v-if="form.weeks.length === 0"
             :icon="CalendarDaysIcon"
@@ -311,7 +387,7 @@ defineExpose({
             >
                 <div
                     aria-hidden="true"
-                    class="hidden grid-cols-[1.25rem_10.5rem_minmax(0,1fr)_minmax(0,1.5fr)_8.5rem] gap-4 border-b border-stone-200 px-5 py-2.5 text-xs font-medium text-stone-500 dark:border-stone-800 dark:text-stone-400 lg:grid"
+                    class="hidden grid-cols-[1.25rem_10.5rem_minmax(0,1fr)_minmax(0,1.5fr)_var(--extra-col)] gap-4 border-b border-stone-200 px-5 py-2.5 text-xs font-medium text-stone-500 dark:border-stone-800 dark:text-stone-400 lg:grid"
                 >
                     <span />
                     <span>Data</span>
@@ -324,7 +400,7 @@ defineExpose({
                     <li
                         v-for="(week, index) in form.weeks"
                         :key="index"
-                        class="grid gap-x-4 gap-y-3 px-4 py-4 sm:px-5 lg:grid-cols-[1.25rem_10.5rem_minmax(0,1fr)_minmax(0,1.5fr)_8.5rem] lg:items-start"
+                        class="grid gap-x-4 gap-y-3 px-4 py-4 sm:px-5 lg:grid-cols-[1.25rem_10.5rem_minmax(0,1fr)_minmax(0,1.5fr)_var(--extra-col)] lg:items-start"
                     >
                         <!-- Status -->
                         <div class="hidden pt-2.5 lg:block">
@@ -430,6 +506,7 @@ defineExpose({
                             <div v-if="!isSend" class="mt-2 flex flex-col gap-2">
                                 <Toggle :model-value="week.is_ours" label="Orador da nossa congregação" @update:model-value="setOurs(week, $event)" />
                                 <Toggle v-model="week.is_guest" label="É um convite" />
+                                <Toggle v-model="week.is_cancelled" label="Visita não realizada" />
                             </div>
                         </div>
 
@@ -489,9 +566,85 @@ defineExpose({
                         <!-- Extra -->
                         <div class="flex items-center lg:justify-end lg:pt-0.5">
                             <template v-if="isSend">
+                                <div class="flex flex-wrap items-center gap-2 lg:flex-col lg:items-end">
+                                    <InvitationStatus
+                                        v-if="canInvite(week)"
+                                        :row="savedRowFor(week)"
+                                        :speaker-name="speakerById[week.speaker]?.name"
+                                    />
+                                    <Button
+                                        v-if="canInvite(week) && !needsSubstitute(week) && whatsappLink(week)"
+                                        :href="whatsappLink(week)"
+                                        external
+                                        rel="noopener"
+                                        size="sm"
+                                        target="_blank"
+                                        variant="secondary"
+                                        @click="markInvited(week)"
+                                    >
+                                        <template #icon>
+                                            <ChatBubbleLeftEllipsisIcon aria-hidden="true" class="h-4 w-4 text-pine-700 dark:text-pine-400" />
+                                        </template>
+                                        WhatsApp
+                                    </Button>
+                                    <span v-else-if="!needsSubstitute(week) && hasSpeakerWithoutPhone(week)" class="text-xs text-stone-500 dark:text-stone-400">
+                                        Orador sem telefone
+                                    </span>
+                                </div>
+                            </template>
+                        </div>
+
+                        <!-- Declined: replacement -->
+                        <div
+                            v-if="isSend && (needsSubstitute(week) || replacedSpeaker(week))"
+                            class="rounded-md border border-red-200 bg-red-50/60 px-3 py-3 text-sm dark:border-red-900/60 dark:bg-red-950/30 lg:col-span-5 lg:ml-[calc(1.25rem+1rem)]"
+                        >
+                            <template v-if="needsSubstitute(week)">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <p class="font-medium text-red-900 dark:text-red-200">
+                                        {{ firstName(speakerById[week.speaker]?.name) }} recusou. Escolha quem vai no lugar.
+                                    </p>
+                                    <Button
+                                        v-if="!substitutes[week.id] || substitutes[week.id].status === 'failed'"
+                                        size="sm"
+                                        variant="secondary"
+                                        @click="loadSubstitutes(week)"
+                                    >
+                                        {{ substitutes[week.id]?.status === "failed" ? "Tentar de novo" : "Sugerir substitutos" }}
+                                    </Button>
+                                </div>
+                                <p
+                                    v-if="substitutes[week.id]?.status === 'loading'"
+                                    aria-busy="true"
+                                    class="mt-2 h-8 animate-pulse rounded bg-red-100/70 dark:bg-red-900/30"
+                                />
+                                <p
+                                    v-else-if="substitutes[week.id]?.status === 'ready' && !substitutes[week.id].candidates.length"
+                                    class="mt-2 text-stone-600 dark:text-stone-400"
+                                >
+                                    Ninguém disponível no rodízio. Escolha outro orador na lista acima.
+                                </p>
+                                <ul v-else-if="substitutes[week.id]?.status === 'ready'" class="mt-2 flex flex-wrap gap-2">
+                                    <li v-for="candidate in substitutes[week.id].candidates" :key="candidate.id">
+                                        <button
+                                            class="inline-flex items-center gap-2 rounded-md border border-stone-300 bg-white px-3 py-1.5 text-left text-sm text-stone-800 shadow-sm hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:hover:bg-stone-800"
+                                            type="button"
+                                            @click="pickSubstitute(week, candidate.id)"
+                                        >
+                                            <span class="font-medium">{{ candidate.name }}</span>
+                                            <span v-if="candidate.has_speech" class="text-xs text-pine-700 dark:text-pine-400">tem o tema</span>
+                                        </button>
+                                    </li>
+                                </ul>
+                            </template>
+                            <div v-else class="flex flex-wrap items-center justify-between gap-2">
+                                <p class="text-stone-700 dark:text-stone-300">
+                                    No lugar de <span class="font-medium">{{ replacedSpeaker(week).name }}</span>. Salve e avise o
+                                    contato da troca.
+                                </p>
                                 <Button
-                                    v-if="whatsappLink(week)"
-                                    :href="whatsappLink(week)"
+                                    v-if="substitutionLink(week)"
+                                    :href="substitutionLink(week)"
                                     external
                                     rel="noopener"
                                     size="sm"
@@ -501,15 +654,9 @@ defineExpose({
                                     <template #icon>
                                         <ChatBubbleLeftEllipsisIcon aria-hidden="true" class="h-4 w-4 text-pine-700 dark:text-pine-400" />
                                     </template>
-                                    WhatsApp
+                                    Avisar {{ firstName(schedule.contact) || "contato" }}
                                 </Button>
-                                <span
-                                    v-else-if="hasSpeakerWithoutPhone(week)"
-                                    class="text-xs text-stone-500 dark:text-stone-400"
-                                >
-                                    Orador sem telefone
-                                </span>
-                            </template>
+                            </div>
                         </div>
                     </li>
                 </ol>
@@ -524,7 +671,7 @@ defineExpose({
                     de <span class="tabular-nums">{{ form.weeks.length }}</span> completas
                     <span v-if="form.isDirty" class="ml-2 inline-flex items-center gap-1.5 font-medium text-clay-700 dark:text-clay-300">
                         <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-clay-500" />
-                        Alterações não salvas
+                        Alterações não salvas{{ isSend ? " · salve antes de convidar" : "" }}
                     </span>
                 </p>
                 <div class="flex items-center gap-2">

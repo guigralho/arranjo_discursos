@@ -13,6 +13,11 @@ use Illuminate\Support\Facades\DB;
 
 class ScheduleService
 {
+    /**
+     * Meeting days an arrangement can have, as Carbon weekdays.
+     */
+    private const WEEKDAYS = ['Sábado' => Carbon::SATURDAY, 'Domingo' => Carbon::SUNDAY];
+
     public function __construct(
         public Schedule $schedule,
     ) {}
@@ -75,11 +80,20 @@ class ScheduleService
                     $schedule->month = dateConverter($schedule->month);
                 }
 
+                $isExisting = $schedule->exists;
+                $monthChanged = $isExisting && $schedule->isDirty('month');
+                $oldDay = $schedule->getOriginal('day');
+                $dayChanged = $isExisting && $schedule->isDirty('day');
+
                 if (! $schedule->save()) {
                     throw new Exception('Erro ao inserir no banco de dados');
                 }
 
                 $this->saveReceiveDates($schedule);
+
+                if ($monthChanged || $dayChanged) {
+                    $this->realignAfterChange($schedule, $monthChanged, $oldDay);
+                }
 
                 return true;
             });
@@ -130,6 +144,88 @@ class ScheduleService
     }
 
     /**
+     * Their meeting day or the month changed: move the send dates to the new days and, for a new month,
+     * the receive dates too. Rows already filled in are kept.
+     */
+    private function realignAfterChange(Schedule $schedule, bool $monthChanged, ?string $oldDay): void
+    {
+        $newWeekday = self::WEEKDAYS[$schedule->day] ?? null;
+        $oldWeekday = self::WEEKDAYS[$oldDay] ?? null;
+
+        if ($newWeekday !== null) {
+            $this->realignDates(
+                $schedule,
+                'toSend',
+                $newWeekday,
+                $monthChanged || $oldWeekday === null ? null : fn (Carbon $date): bool => $date->dayOfWeek === $oldWeekday,
+            );
+        }
+
+        $meetingDay = auth()->user()?->meeting_day;
+        if ($monthChanged && $meetingDay !== null && $meetingDay !== '') {
+            $this->realignDates($schedule, 'toReceive', (int) $meetingDay);
+        }
+    }
+
+    /**
+     * Put the arrangement's rows on the given weekday of its month, from today on:
+     * - past rows are never touched, so what already happened stays as it was;
+     * - rows already on one of the new days stay put;
+     * - the other movable rows take the free new days in date order;
+     * - when there are more rows than days, empty rows go first; a filled row without a day keeps its date;
+     * - new days left over get an empty row.
+     * Moving a send row's date makes it a new invitation (see SendSpeakers).
+     *
+     * @param  'toSend'|'toReceive'  $relation
+     * @param  (callable(Carbon): bool)|null  $isMovable  which rows may move (default: every future row)
+     */
+    public function realignDates(Schedule $schedule, string $relation, int $weekday, ?callable $isMovable = null): void
+    {
+        DB::transaction(function () use ($schedule, $relation, $weekday, $isMovable) {
+            $month = Carbon::parse($schedule->month)->startOfMonth();
+            $today = today();
+            $targets = collect($month->daysUntil($month->copy()->endOfMonth()))
+                ->filter(fn (Carbon $day) => $day->dayOfWeek === $weekday && $day->greaterThanOrEqualTo($today))
+                ->map(fn (Carbon $day) => $day->toDateString())
+                ->values();
+
+            $rows = $schedule->{$relation}()->get()
+                ->sortBy(fn (Model $row) => $row->getRawOriginal('date'))
+                ->values();
+            $rawDate = fn (Model $row): string => Carbon::parse($row->getRawOriginal('date'))->toDateString();
+            $upcoming = $rows->filter(fn (Model $row) => $rawDate($row) >= $today->toDateString());
+
+            $settled = $upcoming->filter(fn (Model $row) => $targets->contains($rawDate($row)));
+            $freeTargets = $targets->diff($settled->map($rawDate))->values();
+            $movable = $upcoming
+                ->reject(fn (Model $row) => $targets->contains($rawDate($row)))
+                ->filter(fn (Model $row) => ! $isMovable || $isMovable(Carbon::parse($rawDate($row))))
+                ->values();
+
+            $excess = $movable->count() - $freeTargets->count();
+            if ($excess > 0) {
+                $dropped = $movable->filter(fn (Model $row) => $this->isEmptyRow($row))->reverse()->take($excess);
+                $dropped->each->delete();
+                $movable = $movable->diff($dropped)->values();
+            }
+
+            $movable->each(function (Model $row, int $index) use ($freeTargets) {
+                if (isset($freeTargets[$index])) {
+                    $row->update(['date' => $freeTargets[$index]]);
+                }
+            });
+
+            $freeTargets->slice($movable->count())
+                ->each(fn (string $date) => $schedule->{$relation}()->create(['date' => $date]));
+        });
+    }
+
+    private function isEmptyRow(Model $row): bool
+    {
+        return ! $row->speaker_id && ! $row->speech_id && ! ($row->getAttributes()['speaker'] ?? null);
+    }
+
+    /**
      * Save the weeks our speakers go to the other congregation.
      *
      * @param  array<int, array{id?: int|null, date: string, speech?: int|null, speaker?: int|null}>  $weeks
@@ -148,7 +244,7 @@ class ScheduleService
      *
      * When one of our speakers gives the talk, the registered name replaces the typed one.
      *
-     * @param  array<int, array{id?: int|null, date: string, speech?: int|null, speaker?: string|null, speaker_id?: int|null, is_guest?: bool}>  $weeks
+     * @param  array<int, array{id?: int|null, date: string, speech?: int|null, speaker?: string|null, speaker_id?: int|null, is_guest?: bool, is_cancelled?: bool}>  $weeks
      */
     public function syncReceiveWeeks(Schedule $schedule, array $weeks): void
     {
@@ -162,6 +258,7 @@ class ScheduleService
             'speaker_id' => $week['speaker_id'] ?? null,
             'speaker' => isset($week['speaker_id']) ? $ourSpeakerNames[$week['speaker_id']] : ($week['speaker'] ?? null),
             'is_guest' => (bool) ($week['is_guest'] ?? false),
+            'is_cancelled' => (bool) ($week['is_cancelled'] ?? false),
         ]);
     }
 

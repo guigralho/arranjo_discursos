@@ -52,6 +52,7 @@ class SaveReceiveWeeksRequest extends FormRequest
                 Rule::exists(Speaker::class, 'id')->where('congregation_id', $this->user()->congregation_id),
             ],
             'weeks.*.is_guest' => ['boolean'],
+            'weeks.*.is_cancelled' => ['boolean'],
             'weeks.*.repeat_confirmed' => ['boolean'],
         ];
     }
@@ -137,6 +138,7 @@ class SaveReceiveWeeksRequest extends FormRequest
             'weeks.*.speaker' => 'orador',
             'weeks.*.speaker_id' => 'orador',
             'weeks.*.is_guest' => 'convite',
+            'weeks.*.is_cancelled' => 'visita não realizada',
             'weeks.*.repeat_confirmed' => 'repetir mesmo assim',
         ];
     }

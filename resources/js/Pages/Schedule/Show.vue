@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { Head, router, useForm } from "@inertiajs/vue3";
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/vue";
-import { DocumentArrowDownIcon, PaperAirplaneIcon, TableCellsIcon } from "@heroicons/vue/20/solid";
+import { ChatBubbleLeftEllipsisIcon, DocumentArrowDownIcon, PaperAirplaneIcon, TableCellsIcon } from "@heroicons/vue/20/solid";
 import PageHeader from "@/Components/Ui/PageHeader.vue";
 import Button from "@/Components/Ui/Button.vue";
 import ActionMenu from "@/Components/Ui/ActionMenu.vue";
@@ -11,6 +11,7 @@ import Form from "./Partials/Form.vue";
 import WeekEditor from "./Partials/WeekEditor.vue";
 import OfferDialog from "./Partials/OfferDialog.vue";
 import { capitalize, formatDate, monthLabel } from "@/composables/useDates";
+import { firstName, partnerSummaryMessage, whatsappUrl } from "@/composables/useWhatsapp";
 
 const props = defineProps({
     name: String,
@@ -70,7 +71,9 @@ const changeTab = (index) => {
 
 const completion = (rows, speakerKey) => {
     const total = rows?.length ?? 0;
-    const done = (rows ?? []).filter((row) => row[speakerKey] && row.speech_id).length;
+    const done = (rows ?? []).filter(
+        (row) => row.is_cancelled || (row[speakerKey] && row.speech_id && row.status !== "declined")
+    ).length;
     return { total, done };
 };
 
@@ -126,6 +129,31 @@ const offerSentLabel = computed(() => {
 
 const fillSendTab = (speakerIds) => sendEditor.value?.fillEmptySpeakers(speakerIds);
 
+/* ---------- Summary for the partner (saved data) ---------- */
+const contactFirstName = computed(() => firstName(props.schedule.contact) || "o contato");
+
+const summaryLink = (withPhones) => {
+    const speakerById = Object.fromEntries((props.speakers ?? []).map((speaker) => [speaker.id, speaker]));
+    const speechById = Object.fromEntries((props.speeches ?? []).map((speech) => [speech.id, speech]));
+    const ours = (props.schedule.to_send ?? []).map((row) => {
+        const speaker = row.status === "declined" ? null : speakerById[row.speaker_id];
+        return { date: row.date, speakerName: speaker?.name, phone: speaker?.phone, speech: speaker ? speechById[row.speech_id] : null };
+    });
+    const theirs = (props.schedule.to_receive ?? [])
+        .filter((row) => !row.is_guest && !row.is_cancelled && !row.speaker_id)
+        .map((row) => ({ date: row.date, speakerName: row.speaker, speech: speechById[row.speech_id] }));
+    return whatsappUrl(
+        props.schedule.phone,
+        partnerSummaryMessage({
+            contactName: props.schedule.contact,
+            monthText: monthLabel(props.schedule.month_year),
+            ours,
+            theirs,
+            withPhones,
+        })
+    );
+};
+
 const monthTitle = computed(() => capitalize(monthLabel(props.schedule.month_year)));
 const meetingLabel = computed(() => [props.schedule.day, props.schedule.hour].filter(Boolean).join(" · "));
 </script>
@@ -149,6 +177,12 @@ const meetingLabel = computed(() => [props.schedule.day, props.schedule.hour].fi
                 </ActionMenuItem>
                 <ActionMenuItem :href="route('download-receive-speakers-csv', schedule.id)" :icon="TableCellsIcon" external>
                     Oradores que recebemos (CSV)
+                </ActionMenuItem>
+                <ActionMenuItem :href="summaryLink(false)" :icon="ChatBubbleLeftEllipsisIcon" external new-tab>
+                    Resumo para {{ contactFirstName }}
+                </ActionMenuItem>
+                <ActionMenuItem :href="summaryLink(true)" :icon="ChatBubbleLeftEllipsisIcon" external new-tab>
+                    Resumo com telefones
                 </ActionMenuItem>
             </ActionMenu>
         </template>

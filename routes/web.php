@@ -2,10 +2,12 @@
 
 use App\Http\Controllers\BusController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DesignationController;
 use App\Http\Controllers\PassengerController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\ScheduleOfferController;
+use App\Http\Controllers\SendSpeakerStatusController;
 use App\Http\Controllers\SpeakerController;
 use App\Http\Controllers\SpeakerSpeechController;
 use App\Http\Controllers\SpeechController;
@@ -33,6 +35,12 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'index'])->middleware(['auth', 'verified'])->name('dashboard');
 
+/* Public: the speaker answers the designation from the link in the WhatsApp message. */
+Route::middleware('throttle:30,1')->group(function () {
+    Route::get('/designacao/{token}', [DesignationController::class, 'show'])->whereUuid('token')->name('designations.show');
+    Route::post('/designacao/{token}', [DesignationController::class, 'update'])->whereUuid('token')->name('designations.update');
+});
+
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -50,6 +58,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/schedules/save-send/{schedule}', [ScheduleController::class, 'saveSend'])->name('schedules.save-send');
     Route::get('/schedules/{schedule}/offer', [ScheduleOfferController::class, 'show'])->name('schedules.offer.show');
     Route::post('/schedules/{schedule}/offer', [ScheduleOfferController::class, 'store'])->name('schedules.offer.store');
+    Route::post('/send-speakers/{sendSpeakers}/invite', [SendSpeakerStatusController::class, 'invite'])->name('send-speakers.invite');
+    Route::get('/send-speakers/{sendSpeakers}/substitutes', [SendSpeakerStatusController::class, 'substitutes'])->name('send-speakers.substitutes');
+    Route::post('/send-speakers/{sendSpeakers}/status', [SendSpeakerStatusController::class, 'update'])->name('send-speakers.status');
     Route::get('/schedules/{schedule}/offer/pdf', [ScheduleOfferController::class, 'downloadPdf'])->name('schedules.offer.pdf');
     Route::get('/download-pdf/{schedule}', [ScheduleController::class, 'downloadPdf'])->name('download-pdf');
     Route::get('/download-csv/{schedule}', [ScheduleController::class, 'downloadCsv'])->name('download-csv');

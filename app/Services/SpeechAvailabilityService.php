@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Knows when each theme was given (or is already arranged) in our congregation, so a theme is not
- * repeated within two years of a visit, before or after it.
+ * repeated within two years of a visit, before or after it. Cancelled visits free the theme again.
  */
 class SpeechAvailabilityService
 {
@@ -81,6 +81,7 @@ class SpeechAvailabilityService
             ->join('schedules', 'schedules.id', '=', 'receive_speakers.schedule_id')
             ->whereNull('schedules.deleted_at')
             ->whereNotNull('receive_speakers.speech_id')
+            ->where('receive_speakers.is_cancelled', false)
             ->where('receive_speakers.congregation_id', auth()->user()->congregation_id)
             ->select(['receive_speakers.speech_id', 'receive_speakers.date', 'receive_speakers.schedule_id']);
     }

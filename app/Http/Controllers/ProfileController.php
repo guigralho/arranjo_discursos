@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
-use App\Models\ReceiveSpeakers;
 use App\Models\Schedule;
+use App\Services\ScheduleService;
 use Carbon\Carbon;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
@@ -17,6 +17,8 @@ use Inertia\Response;
 
 class ProfileController extends Controller
 {
+    public function __construct(private readonly ScheduleService $scheduleService) {}
+
     /**
      * How long an invitation link to join the user's congregation stays valid.
      */
@@ -63,51 +65,19 @@ class ProfileController extends Controller
     }
 
     /**
-     * Move as datas de recebimento programadas (mês atual em diante) para o novo dia de reunião.
-     * Datas que cruzam o mês são excluídas; ocorrências novas do dia dentro do mês são criadas vazias.
+     * Move the receive dates still ahead (this month onwards) from the old meeting day to the new one.
+     * Past dates stay as they were, and a filled row that would leave the month keeps its date instead of being deleted.
      */
     private function moveReceiveDates(int $oldDay, int $newDay): void
     {
-        $offset = (($newDay - $oldDay + 10) % 7) - 3;
-
         Schedule::where('month', '>=', now()->startOfMonth()->format('Y-m-d'))
-            ->with('toReceive')
             ->get()
-            ->each(function (Schedule $schedule) use ($oldDay, $newDay, $offset) {
-                $month = Carbon::parse($schedule->month);
-
-                foreach ($schedule->toReceive as $receive) {
-                    $date = Carbon::parse($receive->getRawOriginal('date'));
-
-                    if ($date->dayOfWeek !== $oldDay) {
-                        continue;
-                    }
-
-                    $date->addDays($offset);
-
-                    if ($date->isSameMonth($month)) {
-                        $receive->update(['date' => $date->format('Y-m-d')]);
-                    } else {
-                        $receive->delete();
-                    }
-                }
-
-                $this->createMissingReceiveDates($schedule, $month, $newDay);
-            });
-    }
-
-    private function createMissingReceiveDates(Schedule $schedule, Carbon $month, int $meetingDay): void
-    {
-        $existingDates = $schedule->toReceive()->get()
-            ->map(fn (ReceiveSpeakers $receive) => Carbon::parse($receive->getRawOriginal('date'))->format('Y-m-d'));
-
-        foreach ($month->copy()->startOfMonth()->daysUntil($month->copy()->endOfMonth()) as $day) {
-            $formattedDay = $day->format('Y-m-d');
-
-            if ($day->dayOfWeek === $meetingDay && ! $existingDates->contains($formattedDay)) {
-                $schedule->toReceive()->create(['date' => $formattedDay]);
-            }
-        }
+            ->each(fn (Schedule $schedule) => $this->scheduleService->realignDates(
+                $schedule,
+                'toReceive',
+                $newDay,
+                fn (Carbon $date): bool => $date->dayOfWeek === $oldDay,
+            ));
     }
 
     /**
